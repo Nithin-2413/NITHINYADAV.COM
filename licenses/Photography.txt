@@ -1,9 +1,0 @@
-Landscape and wildlife photography from Unsplash, licensed under https://unsplash.com/license
-altitude.webp https://images.unsplash.com/photo-1499346030926-9a72daac6c63
-summit.webp https://images.unsplash.com/photo-1506905925346-21bda4d32df4
-pine.webp https://images.unsplash.com/photo-1511497584788-876760111969
-valley.webp https://images.unsplash.com/photo-1470252649378-9c29740c9fa8
-shore.webp https://images.unsplash.com/photo-1507525428034-b723cf961d3e
-surface.webp https://images.unsplash.com/photo-1530053969600-caed2596d242
-reef.webp https://images.unsplash.com/photo-1583212292454-1fe6229603b7
-turtle.webp https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f

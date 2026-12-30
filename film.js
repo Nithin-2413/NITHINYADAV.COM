@@ -25,15 +25,16 @@ export function movie(host){
   applied=key
   image.src=frame.src
  }
- return (at,portrait,still)=>{
+ return (at,portrait,actions,still)=>{
   const folder=portrait?'tall/':'wide/'
   const anchor=Math.round(at)
-  const n=still&&at>.31&&at<.73?9:still&&anchor>=2&&anchor<=5?120+anchor:Math.round((still?anchor:at)*120/7)
+  const active=Math.abs(at-anchor)<.1&&actions[anchor-2]
+  const n=active?120+anchor:still?20*anchor:Math.round(at*20)
   if(wanted===folder+n)return
   wanted=folder+n
   const frame=load(wanted,true)
   if(frame.complete&&frame.naturalWidth)show(frame,wanted)
-  if(!still){
+  if(!still&&!active){
    const dir=n>=previous?1:-1
    for(const ahead of [dir,2*dir,-dir,3*dir,4*dir]){
     if(n+ahead>=0&&n+ahead<=120)load(folder+(n+ahead),false)

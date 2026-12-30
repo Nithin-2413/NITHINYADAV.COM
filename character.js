@@ -130,7 +130,7 @@ export function character(){
   }
   arms.push(bend)
  }
- function pose(t,x,y,lean,blink,left,right,reach,flight,wave){
+ function pose(t,x,y,lean,blink,left,right,reach,flight,wave,stride=0){
   head.rotation.set(-y*.39,x*.7,lean+.014*sin(t*1.5),'YXZ')
   head.position.set(.041*x,.014*sin(t*1.58),.34)
   body.scale.y=1+.0018*sin(t*1.58)
@@ -138,7 +138,9 @@ export function character(){
   arms[0](left,reach*(1-left),0)
   arms[1](right,reach*(1-right),wave)
   for(const {s,leg} of legs){
-   leg.rotation.x=flight*(s*.24+.27)
+   leg.rotation.x=flight*(s*.1+.21)+stride*.36*s
+   leg.position.y=leg.userData.rest??=leg.position.y
+   leg.position.y+=.26*Math.max(0,s*stride)
    leg.rotation.z=s*.075*flight
   }
  }

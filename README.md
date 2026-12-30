@@ -1,15 +1,15 @@
-# Nithin · Between the i’s
+# Nithin · Sky to sea
 
-Use Node 22.13 or later. Run `npm ci` and `npm run dev`. Build with `npm run build` and serve the dist folder at the origin root. Use Python 3 to run `python3 package_site.py` after building if a self-contained Nithin.html is needed. It writes the file one directory above the project.
+Run `npm ci` and `npm run dev` on Node 22.13 or newer. Build with `npm run build` and serve dist at the origin root. For the offline version, run `python3 package_site.py` after building. It creates Nithin.html one directory above the project.
 
-## Direction
+## Scene
 
-Each section in index.html provides a native scroll anchor. The shot list in main.js sets focus, perspective framing and camera bearing. character.js builds the profiled surfaces and the deformable arms. flight.js constructs the folded plane and ribbon. backdrop.js and objects.js stage the installation, service models and lighting details. The service actions are illustrations and send no requests. Sound is optional and synthesized locally.
+Each section in index.html provides a native scroll anchor. main.js maps that progress to an interpolated shot list with camera position, pitch, bank, subject framing, distance and bearing. character.js builds the profiled surfaces, poses, joint motion and arm deformation. backdrop.js contains the terrain, foliage, flower field, cutout atlas, atmospheric layers and wind. marine.js generates the animal geometry, markings, stroke cycles, schools and reef life. water.js renders displaced waves and an underwater lens pass. Interface sound uses synthesized noise. Service actions are demonstrations with no external transactions.
 
-## Compatibility
+## Rendering
 
-The default renderer uses WebGL 2. The lightweight path in film.js loads nearby views on demand from public/frames. Each layout contains 121 scroll samples and four alternate service states. These are renders of the same scene. After changing geometry, regenerate them with the included render_frames.py using Python Playwright and Chromium. Build the capture version with `npm run build -- --mode capture --outDir stage`, then serve stage at localhost:5122 while running the script from this directory. Build the production version again after updating frames. Only production builds belong in the preview.
+The live scene uses WebGL 2. Motion preferences and the lighter animation option are available from Menu. Without WebGL the viewer loads nearby WebP frames only. The two layouts each contain 121 scroll samples plus four precise chapter views for reduced motion. These are discrete renders and have no idle movement. Use Python Playwright with Chromium to regenerate the fallback. Build using `npm run build -- --mode capture --outDir stage`, serve stage at localhost:5122 and run render_frames.py from this directory. Then rebuild production. Only deploy dist.
 
-## Assets
+## Rights and content
 
-The on-screen model is an adaptation of user-supplied Baymax references. Confirm character usage rights before public or commercial distribution. The meadow sky is generated artwork. Three.js and Manrope notices are included under licenses.
+The character adapts the provided Baymax reference material. Confirm character rights before commercial publication. The sky and meadow are existing project artwork. The reef backdrop and plant and cloud atlas are generated illustrations. The character, wildlife, water and terrain geometry are procedural. Three.js and Manrope notices are under licenses. The only featured project is this experience. No other client details or results are included.

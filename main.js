@@ -1,11 +1,11 @@
 import {movie} from './film'
-import {flight} from "./flight"
-import {makeBackdrop} from './backdrop'
+import {surface} from "./water"
+import {garden, land} from './backdrop'
 import * as T from 'three'
 import {character} from './character'
-import {makeScenes} from './objects'
+import {marine} from './marine'
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
-const nav=$('nav'),menu=$('#menu'),sound=$('#sound'),world=$('#world'),wash=$('#wash'),sky=$('#sky')
+const nav=$('nav'),menu=$('#menu'),sound=$('#sound'),world=$('#world')
 const preference=matchMedia('(prefers-reduced-motion:reduce)')
 const reduced={matches:preference.matches}
 const motion=$('#motion'),quality=$('#quality')
@@ -75,15 +75,17 @@ $('#copy').onclick=async e=>{
  catch{window.prompt('Copy email address','hello@nithinyadav.com')}
  setTimeout(()=>button.textContent='Copy email',2000)
 }
-const labels=[['Simplify the layout','Restore layout'],['Try a refund request','Reset request'],['Connect sales to delivery','Disconnect tools'],['Untangle the thread','Tie the knot again']]
+const detail=$('dialog')
+$('#case').onclick=()=>detail.showModal()
+$('#dismiss').onclick=()=>detail.close()
+detail.querySelector('a').onclick=()=>detail.close()
+const labels=[['Try a refund request','Reset request'],['Connect sales to delivery','Disconnect tools']]
 const examples=[
- 'Three competing panels become one clear sequence. The next step is always in sight.',
  'Example · Two orders match. The agent pauses for your review before issuing a refund.',
- 'Example · A signed order creates a delivery task and alerts the team. Nobody retypes the brief.',
- 'One shared record. Enter a detail once and it’s available everywhere the team needs it.'
+ 'Example · A signed order creates a delivery task and alerts the team. Nobody retypes the brief.'
 ]
-const flags=[0,0,0,0],actions=[0,0,0,0]
-all('.play').forEach((btn,i)=>{
+const flags=[0,0]
+all('.play:not(#case)').forEach((btn,i)=>{
  const copy=btn.previousElementSibling,original=copy.textContent
  copy.setAttribute('aria-live','polite')
  btn.setAttribute('aria-pressed','false')
@@ -101,6 +103,12 @@ setMotion(preference.matches)
 $('#wave').onclick=()=>{greet=performance.now()/1000;dirty=true}
 
 const sections=all('section')
+document.addEventListener('focusin',event=>{
+ const section=event.target.closest('section')
+ if(section&&event.target.matches(':focus-visible')&&Math.abs(section.getBoundingClientRect().top)>h*.18){
+  section.scrollIntoView({behavior:'instant'})
+ }
+})
 function measure(){
  w=innerWidth;h=innerHeight;portrait=w/h<=.8
  offsets=sections.map(s=>s.offsetTop)
@@ -115,15 +123,13 @@ onpointerdown=e=>{
  greet=performance.now()/1000;sweep()
  }
 }
-const tints=['#b7e1ff','#f9eee2','#96cafe','#10102f','#ffd994','#ade0d5','#c9e8ff'].map(n=>new T.Color(n))
-const tint=new T.Color()
 const mix=T.MathUtils.lerp
 const base=$('.base'),title=$('h1'),meter=$('.progress')
 const pin=$('.finish')
 const labels3d=sections.map(s=>s.querySelector('article'))
 function update(){
  let i=0
- while(i<5&&scrollY>=offsets[i+1])i++
+ while(i<6&&scrollY>=offsets[i+1])i++
  progress=i+clamp((scrollY-offsets[i])/(offsets[i+1]-offsets[i]))
  const now=performance.now()
  velocity=reduced.matches?0:T.MathUtils.clamp((scrollY-previousY)/Math.max(now-scrollTime,16)*.42,-1,1)
@@ -131,15 +137,8 @@ function update(){
 }
 function compose(at){
  const still=reduced.matches
- const i=Math.min(5,Math.floor(at)),u=at-i
- const f=smooth((u-.25)/.5)
- const flight=smooth(at*1.7)*smooth((6-at)*1.9)
- const night=Math.abs(3-at)<.447
- document.body.classList.toggle('night',night)
- wash.style.backgroundColor=tint.copy(tints[i]).lerp(tints[i+1],f).getStyle()
- wash.style.opacity=flight
- sky.style.setProperty('--climb',smooth(at/.77)*(1-smooth((at-5.25)/.75)))
- title.style.opacity=1-smooth(at/.39)
+ document.body.classList.toggle('night',at>4.05||(at>.76&&at<2.75))
+ title.style.opacity=1-smooth(at/.34)
  if(!still)title.style.transform='translate(-50%,'+(-at*79)+'%) scale('+(1+smooth(at/.5)*.89)+')'
  else title.style.transform=''
  base.style.opacity=1-smooth(at/.18)
@@ -147,24 +146,24 @@ function compose(at){
  labels3d.forEach((a,j)=>{
   if(!a)return
   const q=at-j
-  const k=smooth((Math.abs(q)-.122)/.217)
-  a.style.opacity=still?1:1-k
+  const k=smooth((Math.abs(q)-.16)/.30)
+  a.style.opacity=1-k
   a.style.transform=still?'':'translate3d(0,'+(q*h*.81-Math.sign(q)*k*h*.2)+'px,0) perspective(900px) rotateY('+(j%2?1:-1)*k*29+'deg)'
-  a.style.pointerEvents=still||k<.7?'auto':'none'
+  a.style.pointerEvents=k<.7?'auto':'none'
  })
- meter.style.transform='scaleX('+at/6+')'
- pin.classList.toggle('joined',at>5.85)
+ meter.style.transform='scaleX('+at/7+')'
+ pin.classList.toggle('joined',at>6.85)
 }
 let renderFilm
 function playFilm(){
  renderFilm??=movie(world)
  document.body.classList.add('lite')
- renderFilm(progress,portrait,flags,reduced.matches)
+ renderFilm(progress,portrait,reduced.matches)
 }
 function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
  world.append(renderer.domElement)
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.12,175)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.05,210)
  scene.add(camera)
  const hero=character()
  scene.add(hero.root)
@@ -176,34 +175,44 @@ function start(){
  const sun=light(0xfffaf0,1.67,-5,6,4)
  const edge=light(0xc4dfff,1.47,4,4,-4)
  light(0xfff0eb,.62,-5,0,-3)
- const red=new T.MeshStandardMaterial({color:0xfc3216,roughness:.31})
- const white=new T.MeshStandardMaterial({color:0xf7f8fc,roughness:.5})
- const ink=new T.MeshStandardMaterial({color:0x141628,roughness:.31})
- const props=makeScenes(scene,red,white,ink)
- const backdrop=makeBackdrop(scene),fly=flight(scene,camera)
- // Camera keyframes are focus height, viewing span, azimuth, elevation,
- // normalized lateral and vertical lens shifts, bank, then body bearing.
+ const time={value:0}
+ const terrain=garden(scene,time),swim=marine(scene,time,terrain.shade),draw=surface(scene,renderer,time)
+ scene.fog=new T.FogExp2(0xc2e4fa,.012)
+ const label=new Image()
+ const graphic=title.querySelector('svg').innerHTML
+ const source='<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="713" viewBox="0 -6 963 286" fill="#fffef8">'+$('defs').outerHTML+graphic+'</svg>'
+ const map=new T.Texture(label)
+ map.colorSpace=T.SRGBColorSpace
+ label.onload=()=>{map.needsUpdate=true;dirty=true}
+ label.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source)
+ T.DefaultLoadingManager.onLoad=()=>{dirty=true;window.loadedTextures=true}
+ const name=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,fog:false,depthWrite:false}))
+ name.renderOrder=-8
+ camera.add(name)
+ document.body.classList.add('live')
+ // time, camera X/Y/Z, downward pitch, bank, subject horizontal framing, distance, bearing
  const shots=[
-  [0,0,22.8,.035,.075,0,.06,0,0],
-  [.23,-1.15,13.4,.39,.19,.025,.06,-.039,-.04],
-  [.51,-.77,5.7,.86,.16,.04,0,-.11,.07],
-  [.72,-.25,4.56,.14,-.04,.195,-.014,-.025,-.07],
-  [1,-.98,6.9,-.35,.04,.235,.037,0,-.3],
-  [1.36,-3.2,12.2,-1.57,.32,.1,-.04,.18,-.34],
-  [1.62,-3.5,17.5,-3.89,.73,-.054,0,-.16,-.47],
-  [2,-3.84,17.7,-6.65,.1,-.233,0,-.024,-.12],
-  [2.4,-3.46,12.84,-7.46,-.38,-.09,.027,-.17,-.46],
-  [2.65,-1.23,6.7,-6.19,-.18,.06,.01,.18,-.28],
-  [3,-2.16,10.23,-5.88,.07,.24,-.045,.027,.15],
-  [3.46,-3.98,16.3,-5.24,.91,0,0,-.26,.32],
-  [3.68,-4.4,13.5,-5.96,1.09,-.083,0,-.04,.1],
-  [4,-4.6,16.25,-6.75,.18,-.25,.012,0,-.21],
-  [4.38,-4.36,12.6,-7.54,.18,-.077,0,-.19,.14],
-  [4.6,-4,15.82,-8.27,.06,.054,0,.21,.28],
-  [5,-4.09,16.75,-12.32,.14,.227,-.017,.01,.07],
-  [5.36,-3.8,19.2,-12.1,-.47,.11,.09,.19,.56],
-  [5.62,-.65,5.38,-11.58,.27,0,-.03,.09,.54],
-  [6,-1.4,8.8,-12.08,.088,-.262,-.076,0,.57]
+  [0,0,65,118,.04,0,0,5.09,-.17],
+  [.26,1,61,106,.32,-.07,-.045,4.1,.48],
+  [.55,2,41,93,.68,.14,.036,5.4,2.18],
+  [.79,0,24,80,.45,.03,.19,6.4,5.05],
+  [1,0,15,73,.08,0,.224,5.65,5.92],
+  [1.39,-.6,14,65,.18,-.06,.063,4.2,5.01],
+  [1.62,-1,11,55,.26,.02,-.04,5.8,3.25],
+  [2,0,10,42,.18,0,-.231,5.3,.43],
+  [2.39,1,7,29,.24,.07,-.03,5.8,1.59],
+  [2.68,0,4,17,.14,-.04,.097,6,3.09],
+  [3,0,2.4,8.75,.13,0,.225,5.5,5.73],
+  [3.46,-.34,1.22,1.65,.1,.035,.07,5,4.62],
+  [3.82,0,.47,-3.5,.017,-.04,-.12,5.65,3.76],
+  [4,0,0,-6,0,0,-.19,5.9,4.46],
+  [4.42,.3,-3.1,-10.3,.25,.07,.046,6.5,5.94],
+  [5,0,-8.5,-16,-.06,0,.223,5.93,5.59],
+  [5.46,1,-10.8,-24,.19,-.09,.06,6.4,4.28],
+  [6,0,-13,-39,.06,0,-.22,5.02,7.11],
+  [6.4,-1,-18,-52,.47,.094,-.04,6.18,8.62],
+  [6.7,0,-31,-61,.58,-.052,.122,6.7,11.34],
+  [7,0,-43,-71,.04,0,.225,4.48,12.28]
  ]
  const values=[]
  function track(at){
@@ -233,14 +242,14 @@ function start(){
  const target=new T.Vector3(),cameraVector=new T.Vector3()
  function frame(now,capture){
   if(!capture) requestAnimationFrame(time=>frame(time))
-  if(!nav.hidden||document.hidden||reduced.matches&&!dirty)return
+  if(!capture&&(!nav.hidden||document.hidden||reduced.matches&&!dirty))return
   if(!capture&&!dirty&&now-last<14)return
   const dt=Math.min(.14,Math.max(0,now-last)/1000)
   if(dt>.035)slow++;else slow=Math.max(0,slow-1)
-  if(!capture&&slow>10&&dpr>.69){dpr=Math.max(.69,dpr*.82);resize();slow=0}
+  if(!capture&&slow>8&&dpr>.67){dpr=Math.max(.67,dpr*.82);resize();slow=0}
   const still=reduced.matches,t=still?0:now*.001
   if(dirty)update()
-  if(capture){progress=at=capture.pos;velocity=0;flags.fill(+capture.act);actions.fill(+capture.act)}
+  if(capture){progress=at=capture.pos;velocity=0}
   const diff=progress-at
   at=still||last<0||Math.abs(diff)<.001?progress:at+diff*(1-Math.exp(-dt*24))
   if(dirty||diff!==0)compose(at)
@@ -254,60 +263,67 @@ function start(){
   const k=still?1:1-Math.exp(-dt*7.8)
   gazeX+=((still?0:x)-gazeX)*k;gazeY+=((still?0:y)-gazeY)*k
   velocity=still?0:velocity*Math.exp(-dt*5)
-  actions.forEach((v,i)=>actions[i]+=(flags[i]-v)*k)
+
   const pos=still?Math.round(at):at
-  const j=Math.min(5,Math.floor(pos)),f=smooth(pos-j)
-  const blend=a=>mix(a[j],a[j+1],f)
-  let [height,span,theta,pitch,dx,dy,bank,yaw]=track(pos)
-  const ar=w/h
-  const inFlight=smooth((pos-.12)*2)*smooth((6-pos)*2)
-  const crossing=sinPI(f)
-  const approach=smooth(pos*1.78)
-  theta+=gazeX*(.048+.076*approach)
-  pitch+=gazeY*.043
-  if(portrait){
-   const px=blend([1,1.82,1.98,1.95,2.03,2.05,1.56])
-   span*=mix(1,px*Math.max(1,.456/ar),1-.48*crossing)
-   dx*=.07
-   span*=1+.088*(1-approach)
-   dy=mix(.029,blend([0,-.21,-.22,-.24,-.215,-.219,-.25]),approach)*(1-.86*crossing)
-  }else{
-   span*=Math.max(1,1.49/ar)**(.78*approach)
-   dx*=1+.04*(ar<1.3)
-  }
+  const p=pos,ar=w/h
+  const ease=(a,b)=>smooth((p-a)/(b-a))
+  let [cx,cy,cz,pitch,bank,sx,d,bearing]=track(p)
+  const landing=ease(.68,.97),ocean=ease(3.03,3.58),wet=ease(3.71,4.58),abyss=ease(6.25,7)
+  const grounded=landing*(1-ocean),floating=1-grounded
+  const cross=Math.sin(p*Math.PI)**2
   camera.aspect=ar
-  camera.fov=blend([25,31,47,38,45,41,33])+crossing*9
+  camera.fov=48+cross*8
+  camera.updateProjectionMatrix()
   const view=2*Math.tan(camera.fov*Math.PI/360)
-  const distance=span/view
-  target.set(0,height,0)
-  cameraVector.set(Math.sin(theta)*Math.cos(pitch),Math.sin(pitch),Math.cos(theta)*Math.cos(pitch))
-  camera.position.copy(target).addScaledVector(cameraVector,distance)
-  camera.lookAt(target)
-  camera.rotateZ(bank+.023*velocity)
-  camera.setViewOffset(w,h,-dx*w,dy*h,w,h)
-  const night=1-smooth((Math.abs(pos-3)-.21)/.65)
-  ambient.intensity=1.67-night*.63
-  sun.position.set(-5+Math.sin(pos*3)*2.5,6,4)
-  edge.intensity=1.58+night*2.3
-  edge.color.setRGB(.53+night*.25,.73-night*.29,1)
+  if(portrait){
+   sx*=.18
+   d*=1.26*Math.max(1,.43/ar)
+  }else d*=Math.max(1,1.28/ar)**.56
+  const foot=target.set(cx+sx*d*view*ar,0,cz-d)
+  foot.y=land(foot.x,foot.z)
+  const feet=portrait?.415:.335
+  cy=mix(cy,foot.y+d*Math.tan(pitch+Math.atan(feet*view)),grounded)
+  camera.position.set(cx+.101*gazeX,cy,cz)
+  camera.rotation.set(-pitch+.011*gazeY,.013*gazeX,bank+.018*velocity,'YXZ')
+  const size=Math.min(ar*(portrait?.92:.79),1.39)*view*10
+  name.visible=p<.47
+  name.position.set(0,(portrait?.2:.16)*view*10+p*8,-10+p*12)
+  name.scale.set(size,size*286/963,1)
+  name.material.opacity=1-ease(.08,.405)
+  const night=ease(6,7)
+  ambient.intensity=1.56-wet*.52-night*.51
+  ambient.color.setRGB(.92-.65*wet, .96-.27*wet,1)
+  ambient.groundColor.setRGB(1-wet*.95,.84-wet*.54,.78-wet*.19)
+  sun.position.set(-5+Math.sin(p*3)*2.5,6,4)
+  sun.intensity=1.81-.4*wet-.37*night
+  edge.intensity=1.74+wet*1.31
+  edge.color.setRGB(.67-.52*wet,.79,1)
+  scene.fog.color.setRGB(.66-.65*wet,.844-wet*.51-night*.28,1-.43*wet-night*.45)
+  scene.fog.density=.012+.025*wet-.017*night
   const r=hero.root
-  r.rotation.set(.03*inFlight,yaw,velocity*.05+inFlight*.047*Math.sin(t*1.39+pos*4))
-  r.position.y=inFlight*.142*Math.sin(t*1.49+pos)
+  const stroke=wet*(1-abyss),phase=t*2.15+p*7
+  const stride=Math.sin(cz*3.26)*grounded*cross+.65*stroke*Math.sin(phase*1.4)
+  const height=portrait?-.035:.147
+  const headY=mix(portrait?.084:.071,height,ease(.05,.48))+.09*cross+ocean*(.12-.15*wet)+.025*abyss
+  const float=cameraVector.set(sx*d*view*ar,headY*d*view+.085*Math.sin(t*1.43+p),-d).applyQuaternion(camera.quaternion).add(camera.position)
+  foot.y+=2.32+.043*Math.abs(stride)-.14*Math.exp(-(((p-.969)*23)**2))
+  r.position.copy(float).lerp(foot,grounded)
+  r.scale.setScalar(.24)
+  r.rotation.set(.08*grounded+.17*(1-landing)+stroke*(.45+.52*cross+.14*Math.sin(phase)),bearing,
+    velocity*.05+floating*(.11*Math.sin(t*1.04+p*4)-.13)+stride*.038,'YXZ')
   const wave=still?0:smooth((t-greet)*2.8)*smooth((greet+2.6-t)*2)
-  const raise=blend([.93,.02,.48,.21,.05,.36,.094])
-  const right=mix(raise,1,pos<.5?wave:0)
-  const sway=still?0:(.38+wave*.6)*Math.sin(t*2.15+wave*2.38)*right
+  const right=Math.max(.95*(1-ease(.07,.5)),.94*abyss,wave)
+  const sway=still?0:(.44+wave*.6)*Math.sin(t*2.15+wave*2.38)*right
   const blink=still?0:Math.exp(-Math.pow(((t%6.8)-5.18)*18,2))
-  const look=blend([.11,-.085,.54,-.36,.46,-.55,.06])+.43*gazeX
-  const lean=blend([-.102,-.147,.15,-.13,.08,.2,-.12])
-  hero.pose(t,look,.32*gazeY-.14*velocity+blend([0,.07,.1,.45,-.46,-.04,.08]),lean,blink,
-   blend([.02,0,.42+.12*actions[0],.34,0,.3+.32*actions[3],.34]),right,
-   blend([.02,.12,.7,.37+.28*actions[1],.6+.3*actions[2],.54,.81]),inFlight,sway)
-  sky.style.setProperty('--drift',gazeX*-.65+'%')
-  backdrop(pos,t,crossing)
-  props(pos,t,actions,r,1)
-  fly(t,pos,view,ar,portrait,velocity,dx,dy)
-  renderer.render(scene,camera)
+  const reach=.1+.25*cross+.4*stroke
+  const spread=.055+.45*cross+.33*ocean*(1-abyss)
+  const paddle=stroke*.236*Math.sin(phase)
+  hero.pose(t,.33*Math.sin(p*3)+.54*gazeX,.32*gazeY-.14*velocity-.24*stroke,
+   -.11*Math.cos(p*3),blink,spread+paddle+.06*stride,Math.max(right,spread-paddle-.05*stride),reach,floating,sway,stride)
+  time.value=t
+  terrain.step(p,t,camera,foot)
+  swim(p,t,camera)
+  draw(p,camera)
  }
  if(import.meta.env.MODE==='capture'){
   window.renderStill=(pos,act=false)=>{
@@ -316,7 +332,7 @@ function start(){
   }
  }else frame(0)
 }
-function sinPI(f){return Math.sin(f*Math.PI)}
+
 try{start()}catch(e){
  console.warn(e)
  quality.hidden=true

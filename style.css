@@ -198,3 +198,41 @@ body.still #wave{display:none}
  .still #enable{bottom:auto;top:13svh}
  #quality,#motion{padding:10px 14px;font-size:13px}
 }
+#sky{background:center/cover url('./sky.webp')}
+.live h1,.lite h1{visibility:hidden}
+.base{bottom:9svh}
+article{color:white;text-shadow:0 1px 12px #0a213b75}
+article:before{content:'';position:absolute;inset:-38svh -16vw -38svh -46vw;pointer-events:none;background:radial-gradient(ellipse 55% 64% at 55% 50%,#022034b8 20%,transparent);z-index:-1}
+section:nth-child(odd) article:before{transform:scaleX(-1);inset:-38svh -46vw -38svh -16vw}
+article .next{display:flex}
+.play{background:#071d316b}
+nav a{font-size:min(6.7svh,7.8vw)}
+dialog{border:none;color:#182e38;background:#faf8ef;max-width:min(90vw,650px);padding:clamp(28px,5vw,66px);border-radius:24px;letter-spacing:-.02em;line-height:1.55}
+dialog::backdrop{background:#09203180;backdrop-filter:blur(10px)}
+dialog h2{font-size:clamp(36px,5vw,62px);margin:24px 0}
+#dismiss{position:absolute;top:15px;right:19px;font-size:32px;width:42px;justify-content:center}
+body:has(dialog[open]){overflow:hidden}
+@media(max-aspect-ratio:4/5){
+ article:before,section:nth-child(odd) article:before{inset:-22vh -40vw -27vh;background:radial-gradient(ellipse at 50% 40%,#042039c9 12%,transparent 68%)}
+ article .next{display:inline-flex;margin-left:8px}
+ .base{bottom:6svh}
+ nav a{font-size:min(5.3svh,7.3vw)}
+}
+article:before{background:radial-gradient(ellipse 45% 57% at 54% 50%,#021829c9 14%,transparent 100%)}
+header{text-shadow:0 1px 6px #fff6}
+.night header{text-shadow:0 1px 6px #082439}
+#menu,nav a{text-shadow:none}
+#dive{pointer-events:none}
+html,body{overflow-x:clip}
+@media(max-aspect-ratio:4/5){
+ article:before,section:nth-child(odd) article:before{background:radial-gradient(ellipse 53% 58% at 50% 40%,#042039cc 12%,transparent)}
+}
+.still .base{bottom:12svh}
+#hello h1{visibility:visible}
+.live #hello h1,.lite #hello h1{clip-path:inset(100%);pointer-events:none}
+article small{letter-spacing:.01em}
+@media(max-aspect-ratio:4/5){
+ .still .base{bottom:5svh}
+ #shore article .next,#systems article .next,#agents article .next{margin-top:5px}
+}
+@media (max-width:365px){.time{font-size:11px}.tools{gap:9px}.time svg{display:none}#menu{padding:10px 12px}}

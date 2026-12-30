@@ -54,9 +54,9 @@ export function makeBackdrop(scene){
  planet.position.y=-3.3
  return (at,t,trans)=>{
   const range=(x,w)=>1-T.MathUtils.smoothstep(Math.abs(at-x),w*.58,w)
-  ground.visible=at<.34||at>5.84
-  ground.children.forEach((m,i)=>m.material.opacity=(i?.6:.47)*(range(0,.34)+range(6,.16)))
-  sparks.visible=at>.23&&at<5.87
+  ground.visible=Math.abs(at-1)<.28||at>5.82
+  ground.children.forEach((m,i)=>m.material.opacity=(i?.6:.47)*(range(1,.28)+range(6,.16)))
+  sparks.visible=at>1.26&&at<5.87
   sparks.material.opacity=Math.min(1,range(3,1.1)+trans*.82)
   sparks.rotation.set(.051*t+at,at*1.2,.3*t*.1)
   rails.visible=at>1.16&&at<2.84

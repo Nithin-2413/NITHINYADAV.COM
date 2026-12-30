@@ -1,3 +1,5 @@
+import {landscape} from './landscape'
+import {attention} from './attention'
 import {movie} from './film'
 import {flight} from "./flight"
 import {makeBackdrop} from './backdrop'
@@ -95,7 +97,7 @@ all('.play').forEach((btn,i)=>{
  }
 })
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x))
-let w,h,portrait,offsets,dirty=true,x=0,y=0,gazeX=0,gazeY=0,greet=-100
+let w,h,portrait,offsets,dirty=true,greet=-100
 let previousY=scrollY,progress=0,velocity=0,scrollTime=performance.now()
 setMotion(preference.matches)
 $('#wave').onclick=()=>{greet=performance.now()/1000;dirty=true}
@@ -109,9 +111,8 @@ function measure(){
 measure()
 new ResizeObserver(measure).observe(document.body)
 addEventListener('scroll',()=>dirty=true,{passive:true})
-onpointermove=e=>{x=e.clientX/w*2-1;y=1-2*e.clientY/h}
 onpointerdown=e=>{
- if(!e.target.closest('button,a')&&e.clientY>h*.43){
+ if(progress>5.83&&!e.target.closest('button,a')&&e.clientY>h*.43){
  greet=performance.now()/1000;sweep()
  }
 }
@@ -137,7 +138,7 @@ function compose(at){
  const night=Math.abs(3-at)<.447
  document.body.classList.toggle('night',night)
  wash.style.backgroundColor=tint.copy(tints[i]).lerp(tints[i+1],f).getStyle()
- wash.style.opacity=flight
+ wash.style.opacity=flight*smooth((at-.77)/.28)
  sky.style.setProperty('--climb',smooth(at/.77)*(1-smooth((at-5.25)/.75)))
  title.style.opacity=1-smooth(at/.39)
  if(!still)title.style.transform='translate(-50%,'+(-at*79)+'%) scale('+(1+smooth(at/.5)*.89)+')'
@@ -166,7 +167,8 @@ function start(){
  world.append(renderer.domElement)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.12,175)
  scene.add(camera)
- const hero=character()
+ const hero=character(),observe=attention(()=>progress),terrain=landscape(scene)
+ T.DefaultLoadingManager.onLoad=()=>{dirty=true;window.readyForStills=true}
  scene.add(hero.root)
  const ambient=new T.HemisphereLight(0xeef5ff,0xffe8d6,1.71)
  scene.add(ambient)
@@ -185,10 +187,11 @@ function start(){
  // normalized lateral and vertical lens shifts, bank, then body bearing.
  const shots=[
   [0,0,22.8,.035,.075,0,.06,0,0],
-  [.23,-1.15,13.4,.39,.19,.025,.06,-.039,-.04],
-  [.51,-.77,5.7,.86,.16,.04,0,-.11,.07],
-  [.72,-.25,4.56,.14,-.04,.195,-.014,-.025,-.07],
-  [1,-.98,6.9,-.35,.04,.235,.037,0,-.3],
+  [.21,-1.15,12.8,.51,.15,.05,.04,-.022,-.05],
+  [.49,-3.52,18.5,2.58,.092,.255,.045,-.02,.04],
+  [.68,-3.29,16.3,2.98,.08,.287,.027,0,.05],
+  [.84,-2.5,13.8,.92,.138,.251,.027,.015,-.09],
+  [1,-4.2,17.5,-.16,.19,.235,-.077,0,-.34],
   [1.36,-3.2,12.2,-1.57,.32,.1,-.04,.18,-.34],
   [1.62,-3.5,17.5,-3.89,.73,-.054,0,-.16,-.47],
   [2,-3.84,17.7,-6.65,.1,-.233,0,-.024,-.12],
@@ -203,7 +206,7 @@ function start(){
   [5,-4.09,16.75,-12.32,.14,.227,-.017,.01,.07],
   [5.36,-3.8,19.2,-12.1,-.47,.11,.09,.19,.56],
   [5.62,-.65,5.38,-11.58,.27,0,-.03,.09,.54],
-  [6,-1.4,8.8,-12.08,.088,-.262,-.076,0,.57]
+  [6,-4.2,17.5,-12.46,.19,-.237,-.089,0,.25]
  ]
  const values=[]
  function track(at){
@@ -221,15 +224,16 @@ function start(){
   }
   return values
  }
- let dpr=Math.min(devicePixelRatio,1.55),slow=0,last=-1,at=0,lost=false
+ let dpr=Math.min(devicePixelRatio,1.85),slow=0,last=-1,at=0,lost=false
  function resize(){
   measure()
-  renderer.setPixelRatio(Math.min(dpr,2300/w))
+  renderer.setPixelRatio(Math.min(dpr,3200/w))
   renderer.setSize(w,h,false)
  }
  resize();addEventListener('resize',resize)
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;document.body.classList.add('lite')})
  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;document.body.classList.remove('lite');dirty=true})
+ let finalGesture=false
  const target=new T.Vector3(),cameraVector=new T.Vector3()
  function frame(now,capture){
   if(!capture) requestAnimationFrame(time=>frame(time))
@@ -237,7 +241,7 @@ function start(){
   if(!capture&&!dirty&&now-last<14)return
   const dt=Math.min(.14,Math.max(0,now-last)/1000)
   if(dt>.035)slow++;else slow=Math.max(0,slow-1)
-  if(!capture&&slow>10&&dpr>.69){dpr=Math.max(.69,dpr*.82);resize();slow=0}
+  if(!capture&&slow>10&&dpr>.95){dpr=Math.max(.95,dpr*.82);resize();slow=0}
   const still=reduced.matches,t=still?0:now*.001
   if(dirty)update()
   if(capture){progress=at=capture.pos;velocity=0;flags.fill(+capture.act);actions.fill(+capture.act)}
@@ -252,19 +256,17 @@ function start(){
   }
   dirty=false
   const k=still?1:1-Math.exp(-dt*7.8)
-  gazeX+=((still?0:x)-gazeX)*k;gazeY+=((still?0:y)-gazeY)*k
+
   velocity=still?0:velocity*Math.exp(-dt*5)
   actions.forEach((v,i)=>actions[i]+=(flags[i]-v)*k)
-  const pos=still?Math.round(at):at
+  const pos=still?(at>.31&&at<.72?.5:Math.round(at)):at
   const j=Math.min(5,Math.floor(pos)),f=smooth(pos-j)
   const blend=a=>mix(a[j],a[j+1],f)
   let [height,span,theta,pitch,dx,dy,bank,yaw]=track(pos)
   const ar=w/h
-  const inFlight=smooth((pos-.12)*2)*smooth((6-pos)*2)
   const crossing=sinPI(f)
   const approach=smooth(pos*1.78)
-  theta+=gazeX*(.048+.076*approach)
-  pitch+=gazeY*.043
+
   if(portrait){
    const px=blend([1,1.82,1.98,1.95,2.03,2.05,1.56])
    span*=mix(1,px*Math.max(1,.456/ar),1-.48*crossing)
@@ -274,6 +276,15 @@ function start(){
   }else{
    span*=Math.max(1,1.49/ar)**(.78*approach)
    dx*=1+.04*(ar<1.3)
+  }
+  const fieldShot=smooth((pos-.83)/.17)*(1-smooth((pos-1)/.31))+smooth((pos-5.68)/.32)
+  if(portrait){
+   const landSpan=26*Math.max(1,.43/ar)
+   span=mix(span,landSpan,fieldShot)
+   dy=mix(dy,-.164,fieldShot)
+   const alpine=smooth((pos-.23)/.2)*(1-smooth((pos-.66)/.18))
+   span=mix(span,25,alpine)
+   dy=mix(dy,-.124,alpine)
   }
   camera.aspect=ar
   camera.fov=blend([25,31,47,38,45,41,33])+crossing*9
@@ -291,19 +302,27 @@ function start(){
   edge.intensity=1.58+night*2.3
   edge.color.setRGB(.53+night*.25,.73-night*.29,1)
   const r=hero.root
-  r.rotation.set(.03*inFlight,yaw,velocity*.05+inFlight*.047*Math.sin(t*1.39+pos*4))
-  r.position.y=inFlight*.142*Math.sin(t*1.49+pos)
-  const wave=still?0:smooth((t-greet)*2.8)*smooth((greet+2.6-t)*2)
-  const raise=blend([.93,.02,.48,.21,.05,.36,.094])
-  const right=mix(raise,1,pos<.5?wave:0)
-  const sway=still?0:(.38+wave*.6)*Math.sin(t*2.15+wave*2.38)*right
-  const blink=still?0:Math.exp(-Math.pow(((t%6.8)-5.18)*18,2))
-  const look=blend([.11,-.085,.54,-.36,.46,-.55,.06])+.43*gazeX
-  const lean=blend([-.102,-.147,.15,-.13,.08,.2,-.12])
-  hero.pose(t,look,.32*gazeY-.14*velocity+blend([0,.07,.1,.45,-.46,-.04,.08]),lean,blink,
-   blend([.02,0,.42+.12*actions[0],.34,0,.3+.32*actions[3],.34]),right,
-   blend([.02,.12,.7,.37+.28*actions[1],.6+.3*actions[2],.54,.81]),inFlight,sway)
-  sky.style.setProperty('--drift',gazeX*-.65+'%')
+  const focus=observe(r,camera,pos,t,dt,still||capture)
+  const weight=focus?.gate||0
+  const shift=(focus?.lean||0)*weight*.041
+  r.rotation.set(0,yaw+shift,velocity*.014-shift)
+  r.position.set(9.68*shift,0,0)
+  if(pos<5.68)finalGesture=false
+  if(pos>5.965&&!finalGesture){
+   finalGesture=true
+   if(!still&&!capture)greet=t
+  }
+  const wave=still?0:smooth((t-greet)*1.6)*smooth((greet+2.9-t)*1.35)
+  const goodbye=smooth((pos-5.68)/.32)
+  const right=blend([1,.01,.48,.21,.05,.36,.04])*(1-goodbye)+goodbye*.06
+  const sway=still?0:wave*.28*Math.sin((t-greet)*3.7)
+  const blink=still||capture?0:Math.exp(-Math.pow((((t+.32*Math.sin(t*.59))%6.8)-5.18)*16,2))
+  const look=blend([.06,-.085,.54,-.36,.46,-.55,.02])+.51*(focus?.yaw||0)*weight
+  const lean=blend([-.102,-.087,.15,-.13,.08,.2,-.085])-.086*(focus?.tilt||0)*weight
+  const left=blend([.01,0,.42+.12*actions[0],.34,0,.3+.32*actions[3],1])
+  hero.pose(t,look,.44*(focus?.pitch||0)*weight-.068*velocity+blend([0,.07,.1,.45,-.46,-.04,.08]),lean,blink,
+   left,right,blend([.02,.02,.7,.37+.28*actions[1],.6+.3*actions[2],.54,.04]),sway,focus)
+  terrain(pos,t,ar)
   backdrop(pos,t,crossing)
   props(pos,t,actions,r,1)
   fly(t,pos,view,ar,portrait,velocity,dx,dy)

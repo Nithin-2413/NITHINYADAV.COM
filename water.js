@@ -30,7 +30,7 @@ export function surface(scene,renderer,clock){
     c=mix(c,vec3(.93,1.,1.),foam)+vec3(glitter*2.6);
     if(!gl_FrontFacing)c=mix(vec3(.005,.24,.43),vec3(.32,.86,.99),.32+smoothstep(.22,.7,abs(r.y))*.51);
     c=mix(c,vec3(.587,.849,.975),smoothstep(34.,87.,d));
-    gl_FragColor=vec4(c,(smoothstep(3.33,3.85,phase)*(1.-smoothstep(4.01,4.48,phase)))*smoothstep(.1,.8,d));
+    gl_FragColor=vec4(c,(smoothstep(3.33,3.85,phase)*(1.-smoothstep(4.01,4.48,phase)))*smoothstep(.56,2.25,d));
     #include <colorspace_fragment>
    }`
   }))

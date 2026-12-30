@@ -96,3 +96,51 @@ h1 circle:last-child{animation-delay:.13s}
 .lite #hello:after{background-size:auto 100%}
 .lite section:not(#hello):after{width:100%;background-size:auto 80%}
 }
+nav{overflow:auto;padding-top:14svh}
+nav a{font-size:min(7.65svh,8.6vw);line-height:1.26}
+#motion{margin:3vh 0;padding:12px 20px;border:1px solid;border-radius:30px}
+.still *{animation:none!important;transition:none!important}
+#wave{position:absolute;inset:52% 36% 1%;border-radius:50%;z-index:3}
+.still #wave,.lite #wave{display:none}
+#contact .email{margin-left:0}
+.finish.joined{clip-path:inset(32% 0 0)}
+article p{min-height:4.26em}
+#world{pointer-events:none}
+#nav a:focus-visible{color:#ac260f}
+#sky{will-change:transform}
+#hello .base{pointer-events:none}
+#hello .next{pointer-events:auto}
+@media(max-aspect-ratio:4/5){
+ #wave{inset:44% 24% 12%}
+ nav{padding-top:20svh}
+ nav a{line-height:1.65}
+ article p{min-height:0}
+}
+@media(max-height:680px) and (orientation:portrait){
+ h2{font-size:9vw;margin:1.2svh 0}
+ article p{font-size:15px;line-height:1.28}
+ article .next{display:inline-flex;margin:0 0 0 8px}
+ section{padding-top:15svh}
+}
+article:not(:focus-within) h2{clip-path:inset(-8% -10% calc(var(--cut,0%) - 8%) -10%);transform-origin:left bottom;transform:translateY(var(--lift,0px)) rotate(var(--turn,0deg))}
+article:not(:focus-within)>:not(h2),.base{opacity:calc(1 - var(--out,0))}
+body.still article h2{transform:none;clip-path:none}
+@media(max-aspect-ratio:4/5){
+ #world{mask-image:linear-gradient(to bottom,transparent 32%,black 45%)}
+ #contact .finish.joined{clip-path:none;color:inherit}
+ #contact .finish.joined:before{content:"";position:absolute;border-radius:50%;width:.18em;height:.18em;top:17%;left:50%;transform:translateX(-50%);background:#f43821}
+ .finish{position:relative}
+}
+@media(min-aspect-ratio:4/5) and (max-aspect-ratio:6/5){
+ article p{font-size:clamp(16px,2vw,21px)}
+}
+@media(max-height:510px) and (orientation:landscape){
+ article p{min-height:0;font-size:14px;line-height:1.25}
+ article .next{display:inline-flex;margin-left:12px}
+ .play,#copy{padding:8px 12px;font-size:13px}
+ .next{font-size:12px}
+ h2{margin:2vh 0}
+}
+article:focus-within h2{transform:none}
+nav a:focus-visible{outline-offset:0}
+@media (max-width:390px){.time{left:18%}.tools{gap:3vw}}

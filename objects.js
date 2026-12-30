@@ -38,6 +38,20 @@ export function makeScenes(scene,coral,white,dark){
  }
  const cable=item(system,new T.CylinderGeometry(.028,.028,3.2,10),coral)
  cable.rotation.z=Math.PI/2
+ // Same topology at every progress value so reverse travel is seamless.
+ const curve=new T.CatmullRomCurve3(Array.from({length:49},()=>new T.Vector3()))
+ function setKnot(f){
+  curve.points.forEach((p,j)=>{
+   const u=j/48,v=u*Math.PI*2
+   const x=Math.sin(v)+2*Math.sin(2*v)
+   const y=Math.cos(v)-2*Math.cos(2*v)
+   p.set(x*.47*(1-f)+(u-.5)*3.3*f,y*.285*(1-f),-Math.sin(3*v)*.4*(1-f))
+  })
+ }
+ setKnot(0)
+ const knot=item(stage,new T.TubeGeometry(curve,100,.075,8),coral,0,1.55,0)
+ const ends=[item(stage,ball,dark),item(stage,ball,dark)]
+ let last=-1
  const sat=x=>Math.min(1,Math.max(0,x))
  return (at,t,actions,root,a)=>{
   stage.position.copy(root.position);stage.position.z=a*.66;stage.scale.setScalar(a)
@@ -47,7 +61,22 @@ export function makeScenes(scene,coral,white,dark){
    g.scale.setScalar(f)
    g.rotation.y=(1-f)*1.5
   }
-  const [layout,agent,connect]=actions
+  const [layout,agent,connect,unwind]=actions
+  const knotSize=sat(1.3-Math.abs(at-5)*2.5)
+  knot.visible=knotSize>0
+  knot.scale.setScalar(knotSize)
+  if(knot.visible&&Math.abs(last-unwind)>.003){
+   setKnot(unwind)
+   const next=new T.TubeGeometry(curve,100,.075,8)
+   knot.geometry.dispose()
+   knot.geometry=next
+   last=unwind
+  }
+  ends.forEach((dot,i)=>{
+   dot.visible=knot.visible
+   dot.position.copy(curve.points[i*48]).multiplyScalar(knotSize).add(knot.position)
+   dot.scale.setScalar(knotSize)
+  })
   tiles.forEach((tile,j)=>{
    const u=j-1,loose=1-layout
    tile.position.set(u*(1.23+.45*loose),1.56-(u*u*.78+.08*Math.sin(t+j))*loose,j*.15)

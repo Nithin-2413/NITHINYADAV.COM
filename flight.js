@@ -45,18 +45,12 @@ export function flight(scene,camera){
    if(j===0)py+=enter*.84*(1-Math.abs(bearing))
    if(mobile&&beat>0)px*=1-.23*enter
    if(mobile&&enter>.2)py=Math.min(py,.021)
-   if(mobile){
-    const home=T.MathUtils.smoothstep(beat,5.35,5.91)
-    px+=.43*home
-    py+=.082*home
-   }
-   if(!mobile)py-=.065*T.MathUtils.smoothstep(beat,5.5,6.)
    const depth=62
    const height=depth*f
    tail[j].set((px-lensX)*height*ar, (py+.06*(1-enter)-lensY+.011*sin(t*1.25+m*4))*height,-depth)
   }
   bird.position.copy(tail[15]).multiplyScalar(.128*(1-.54*arc))
-  bird.scale.setScalar(f*-bird.position.z*(mobile?.043:.067)*(1+.24*arc*arc))
+  bird.scale.setScalar(f*-bird.position.z*(mobile?.043:.067)*(1+.75*arc*arc))
   bird.rotation.set(-.52+.23*sin(beat*7+t*.86),-.54+beat*PI,.32+.18*cos(t*.95)+.51*sin(beat*PI*2)+swing*.13,'ZYX')
   previous.copy(tail[0])
   for(let j=0;j<=N;j++){

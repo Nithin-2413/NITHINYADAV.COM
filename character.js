@@ -52,12 +52,12 @@ export function character(){
  }
  form(head,[[0,.67,0],[.42,.618,.317],[.75,.46,.56],[.95,.21,.736],[1,-.035,.788],[.947,-.29,.75],[.768,-.49,.59],[.48,-.611,.38],[0,-.661,0]],
   (x,y)=>1-.2*pow(Math.max(0,-y/.66),4))
- const eyes=[],mask=group(head)
+ const eyes=[]
  for(const s of [-1,1]){
-  const eye=oval(mask,s*.451,.062,.705,.129,.129,.034,ink)
+  const eye=oval(head,s*.451,.062,.705,.129,.129,.034,ink)
   eye.rotation.y=s*.36;eyes.push(eye)
  }
- wire(mask,[[-.46,.062,.702],[-.21,.06,.774],[0,.06,.791],[.21,.06,.774],[.46,.062,.702]],.011,ink)
+ wire(head,[[-.46,.062,.702],[-.21,.06,.774],[0,.06,.791],[.21,.06,.774],[.46,.062,.702]],.011,ink)
  form(body,[[0,-.365,0],[.74,-.54,.63],[1.29,-.96,1.05],[1.67,-1.58,1.41],[1.9,-2.48,1.71],[1.99,-3.42,1.855],[2.25,-4.57,2.04],[2.48,-5.78,2.21],[2.34,-6.63,2.126],[2,-7.14,1.89],[1.45,-7.56,1.41],[.78,-7.811,.78],[0,-7.91,0]],
   (x,y,z)=>1-.85*exp((y+.365)*2.75)-.39*exp(-pow((Math.abs(x)-2.15)/.7,2)-pow(z/1.18,2)-pow((y+3.8)/3.9,2)))
  const seam=new T.MeshStandardMaterial({color:0xe3e3ef,roughness:.9})
@@ -74,24 +74,15 @@ export function character(){
   form(leg,[[0,.4,0],[.84,.11,.86],[1.018,-.72,1.03],[1.015,-1.62,1.068],[.9,-2.42,1.023],[.69,-3,.889],[.48,-3.168,.66],[0,-3.18,0]],
    (x,y,z)=>1-.59*exp(-pow((y+.56)/1.15,2))-.28*exp(-pow((x+s)/.31,2))-.42*exp(-pow((y+3.18)/.29,2)))
   legs.push({s,leg})
-  // Three softly creased fingers with rounded knuckles, and a lower
-  // thumb rooted in the palm. Local -Y points towards the fingertips.
   const hand=group(body)
-  oval(hand,0,0,0,.638,.617,.478)
-  const fingers=[]
+  oval(hand,0,0,0,.485,.48,.354)
   for(let j=-1;j<=1;j++){
-   const finger=group(hand,j*.352,-.312+.059*Math.abs(j),0)
-   finger.rotation.z=j*.082
-   finger.scale.y=1-.13*Math.abs(j)
-   form(finger,[[0,.19,0],[.164,.08,.17],[.196,-.11,.194],[.185,-.27,.18],
-      [.173,-.304,.169],[.181,-.332,.174],[.17,-.486,.167],[.154,-.514,.152],
-      [.16,-.551,.148],[.134,-.692,.132],[.091,-.739,.09],[0,-.763,0]],
-     (x,y,z)=>.99-.2*exp(-pow((y+.30)*60,2))-.153*exp(-pow((y+.513)*58,2)))
-   fingers.push(finger)
+   const finger=group(hand,j*.27,-.21,0)
+   finger.rotation.z=j*.089
+   finger.rotation.x=-.18
+   oval(finger,0,-.29,0,.161,.426-.053*Math.abs(j),.168)
   }
-  const thumb=group(hand,-s*.465,-.075,-.192)
-  oval(thumb,0,0,0,.249,.308,.243)
-  oval(thumb,0,-.242,-.026,.193,.368,.202)
+  oval(hand,-s*.424,-.04,.124,.181,.348,.216).rotation.z=-s*.38
   const geo=new T.BufferGeometry(),M=26,N=32
   const points=new T.BufferAttribute(new Float32Array((N+1)*M*3),3)
   const colors=[],faces=[]
@@ -110,31 +101,24 @@ export function character(){
   mesh(body,geo,skin).frustumCulled=false
   const spine=new T.CatmullRomCurve3(Array.from({length:6},()=>new V()))
   const axis=new V(),side=new V(),front=new V(),pos=new V()
-  const radii=[0,.481,.629,.719,.778,.809,.817,.793,.69,.437]
-  function bend(lift,reach,wave,follow,up){
-   const p=spine.points,raise=T.MathUtils.smoothstep(lift,.45,1)
-   const spread=Math.min(.48,lift)*(1-raise)
-   const a=raise*2.73+.13+follow*(1.12-1.33*raise+.16*up)+reach*.72
-   const elbow=3.17+.53*spread+.22*follow
-   const swing=wave+.31*follow
-   p[0].set(s*1.18,-1.17,0)
-   p[1].set(s*(2.06+.32*spread),-2.11,.055+.24*raise)
-   p[2].set(s*(2.64+.48*spread),-3.34+.22*raise,.15+.32*reach+.71*raise)
-   p[3].set(s*(elbow-.24),-4.66+raise*1.14+.45*spread,.21+.96*reach+1.54*raise)
-   p[4].set(s*(elbow+.52*spread+.075*follow+.16*swing),p[3].y-1.09*cos(a*.83),p[3].z+1.09*sin(a*.83))
-   p[5].set(s*(elbow-.18+.66*spread+.34*follow+swing*.68),p[4].y-1.1*cos(a),p[4].z+1.1*sin(a))
+  const radii=[0,.42,.589,.674,.728,.782,.731,.611,.417,.06]
+  function bend(lift,reach,wave){
+   const p=spine.points
+   p[0].set(s*1.38,-1.04,0)
+   p[1].set(s*(2.04+.22*lift),-1.98,.04)
+   p[2].set(s*(2.58+.85*lift),-3.27+.55*lift,.12+.63*reach)
+   p[3].set(s*(2.99+1.38*lift-.33*reach),-4.79+2.75*lift,.25+reach*1.6+lift*.54)
+   p[4].set(s*(3.08+1.36*lift-.61*reach+wave*.22),-6.03+5.38*lift+reach*.95,.4+reach*2.98+.91*lift)
+   p[5].set(s*(2.9+1.66*lift-.95*reach+wave*.56),-6.72+6.97*lift+1.57*reach,.49+reach*3.55+lift*1.1)
    hand.position.copy(p[5])
-   hand.rotation.set(-a-.159+.14*up,s*(1.18*(1-raise)-.19*reach),s*(-.26*(1-raise)+swing*.46),'ZXY')
-   thumb.rotation.set(.32+.18*raise,0,-s*.46)
-   for(const digit of fingers)digit.rotation.x=.225*(1-raise)+.047+.082*follow
-   // Transport a perpendicular axis down the arm, including the elbow fold.
-   side.set(1,0,0)
+   hand.rotation.order='ZXY'
+   hand.rotation.set(-reach*1.03-.19,s*(1.08-lift*.94-reach*.81),s*(-.49+lift*3.39+wave*.39))
    for(let i=0;i<=N;i++){
     const u=i/N,ri=u*(radii.length-1),j=Math.min(radii.length-2,Math.floor(ri))
     const r=T.MathUtils.lerp(radii[j],radii[j+1],ri-j)
     spine.getPoint(u,pos);spine.getTangent(u,axis)
     // Local frame rotates with the arm without pinching at the wrist.
-
+    side.set(cos(u*lift*2.8),s*sin(u*lift*2.8),0)
     front.crossVectors(axis,side).normalize()
     side.crossVectors(front,axis).normalize()
     for(let k=0;k<M;k++){
@@ -146,16 +130,17 @@ export function character(){
   }
   arms.push(bend)
  }
- function pose(t,x,y,lean,blink,left,right,reach,wave,focus){
-  const gate=focus?.gate||0
-  mask.rotation.set(-.04*gate*(focus?.up||0),.041*gate*(focus?.eye||0),0)
-  head.rotation.set(-y*.39,x*.7,lean+.012*sin(t*1.22),'YXZ')
-  head.position.set(.037*x,.01*sin(t*1.37),.34)
-  body.scale.x=body.scale.z=1+.0035*sin(t*1.37)
+ function pose(t,x,y,lean,blink,left,right,reach,flight,wave){
+  head.rotation.set(-y*.39,x*.7,lean+.014*sin(t*1.5),'YXZ')
+  head.position.set(.041*x,.014*sin(t*1.58),.34)
+  body.scale.y=1+.0018*sin(t*1.58)
   for(const eye of eyes)eye.scale.y=.129*(1-.97*blink)
-  const up=(focus?.pitch||0)*gate
-  arms[0](left,reach*(1-left),wave*left,(focus?.left||0)*gate,up)
-  arms[1](right,reach*(1-right),wave*right,(focus?.right||0)*gate,up)
+  arms[0](left,reach*(1-left),0)
+  arms[1](right,reach*(1-right),wave)
+  for(const {s,leg} of legs){
+   leg.rotation.x=flight*(s*.24+.27)
+   leg.rotation.z=s*.075*flight
+  }
  }
  return {root,pose}
 }

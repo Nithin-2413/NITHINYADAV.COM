@@ -12,8 +12,4 @@ The default renderer uses WebGL 2. The lightweight path in film.js loads nearby 
 
 ## Assets
 
-The on-screen model is an adaptation of user-supplied Baymax references. Confirm character usage rights before public or commercial distribution. The sky and meadow are the original artwork from the restored project. The snow peak is a photograph licensed under the Unsplash License, documented in licenses/Alpine.txt. Its location is unverified. Three.js and Manrope notices are included under licenses.
-
-## Alpine passage
-
-The landing is framed by sky.webp. The scroll passes through near clouds, opens onto the snow ridge and settles on meadow.webp. The shader in landscape.js bends grass and small flowers using separate foreground and distant wind speeds. The meadow returns for contact. Only the opening and closing shots enable cursor attention. Use the pointer beside a hand or tap on a touch screen. The spring response in attention.js gives the eyes, head, body and arms different settling times. Reduced motion and the lighter animation option disable live gestures. In lighter mode the frames are sampled from the scene and movement follows scrolling.
+The on-screen model is an adaptation of user-supplied Baymax references. Confirm character usage rights before public or commercial distribution. The meadow sky is generated artwork. Three.js and Manrope notices are included under licenses.

@@ -28,7 +28,7 @@ nav{position:fixed;inset:0;z-index:9;padding:16svh var(--edge) 3svh;background:#
 nav a{display:block;width:fit-content;font-size:min(9svh,9vw);line-height:1.34;letter-spacing:-.065em}
 nav a:hover,.email:hover{color:#c73015}
 #sky,#wash,#world{position:fixed;inset:0;pointer-events:none}
-#sky{background:center bottom/100% 100% url('./sky.webp');inset:-1.5%}
+#sky{background:center bottom/100% 100% url('./meadow.webp');inset:-1.5%}
 #world{z-index:2}
 #world canvas{width:100%;height:100%;display:block}
 section{position:relative;min-height:100svh;scroll-snap-align:start;display:flex;align-items:center;padding:15svh 8vw 9svh}
@@ -139,7 +139,7 @@ nav a:focus-visible{outline-offset:0}
 #sky{inset:-1%;transform:translate(var(--drift,0%),calc(var(--climb,0)*21%)) scale(calc(1 + var(--climb,0)*.54));transform-origin:50% 63%}
 #sky:before{content:'';position:absolute;inset:0;background:linear-gradient(#97c6ee,transparent 31%);opacity:.24}
 h1{width:min(79vw,144svh);top:clamp(15svh,calc(37svh - 11vw),26svh);color:#fffdf5}
-.base{bottom:20svh}
+.base{bottom:22svh}
 header{transition:color .32s}
 .night header,.night article{color:white}
 .night:has(nav[hidden]) #menu,.night .play:hover{color:var(--ink);background:white}
@@ -197,13 +197,4 @@ body.still #wave{display:none}
 @media(max-aspect-ratio:4/5){
  .still #enable{bottom:auto;top:13svh}
  #quality,#motion{padding:10px 14px;font-size:13px}
-}
-#sky{background-image:url('./sky.webp')}
-#sky:before,#sky:after{display:none}
-#about article,#contact article{color:#081729;text-shadow:0 1px 8px #fff4}
-@media(max-aspect-ratio:4/5){
- .base p{color:#081729;text-shadow:0 1px 8px white}
-}
-@media(min-aspect-ratio:4/5){
- #contact .next {margin-top:3vh}
 }

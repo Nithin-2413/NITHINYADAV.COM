@@ -1,3 +1,5 @@
+import {movie} from './film'
+import {flight} from "./flight"
 import {makeBackdrop} from './backdrop'
 import * as T from 'three'
 import {character} from './character'
@@ -6,13 +8,22 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const nav=$('nav'),menu=$('#menu'),sound=$('#sound'),world=$('#world'),wash=$('#wash'),sky=$('#sky')
 const preference=matchMedia('(prefers-reduced-motion:reduce)')
 const reduced={matches:preference.matches}
-const motion=$('#motion')
+const motion=$('#motion'),quality=$('#quality')
+let lightMode=false
+quality.onclick=()=>{
+ lightMode=!lightMode
+ quality.textContent=lightMode?'Use live rendering':'Use lighter animation'
+ quality.setAttribute('aria-pressed',String(lightMode))
+ document.body.classList.toggle('lite',lightMode)
+ dirty=true
+}
+$('#enable').onclick=()=>setMotion(false)
 function setMotion(value){
  reduced.matches=value
  document.body.classList.toggle('still',value)
  document.documentElement.style.scrollBehavior=value?'auto':'smooth'
  motion.setAttribute('aria-pressed',value)
- motion.textContent=value?'Motion reduced · Enable motion':'Reduce motion'
+ motion.textContent=value?'Enable motion':'Reduce motion'
  dirty=true
 }
 motion.onclick=()=>setMotion(!reduced.matches)
@@ -104,165 +115,215 @@ onpointerdown=e=>{
  greet=performance.now()/1000;sweep()
  }
 }
-const colors=['#bbd9ee','#f6efe3','#a9cbfa','#cabcf3','#f8c9a1','#bfe4d8','#bfddff'].map(c=>new T.Color(c))
+const tints=['#b7e1ff','#f9eee2','#96cafe','#10102f','#ffd994','#ade0d5','#c9e8ff'].map(n=>new T.Color(n))
 const tint=new T.Color()
+const mix=T.MathUtils.lerp
+const base=$('.base'),title=$('h1'),meter=$('.progress')
+const pin=$('.finish')
+const labels3d=sections.map(s=>s.querySelector('article'))
 function update(){
  let i=0
  while(i<5&&scrollY>=offsets[i+1])i++
  progress=i+clamp((scrollY-offsets[i])/(offsets[i+1]-offsets[i]))
- const f=smooth(progress-i)
- if(!reduced.matches){
-  const now=performance.now()
-  velocity=T.MathUtils.clamp((scrollY-previousY)/Math.max(now-scrollTime,16)*.32,-1,1)
-  previousY=scrollY
-  scrollTime=now
- }
- sections.forEach((section,j)=>{
-  const dist=progress-j
-  const out=reduced.matches?0:smooth((Math.abs(dist)-.16)/.37)
-  section.style.setProperty('--cut',out*100+'%')
-  section.style.setProperty('--out',out)
-  if(!j)section.querySelector('h1').style.opacity=1-smooth(progress*3.25)
-  section.style.setProperty('--turn',(dist<0?1:-1)*out*5+'deg')
-  section.style.setProperty('--lift',(dist<0?1:-1)*out*45+'px')
+ const now=performance.now()
+ velocity=reduced.matches?0:T.MathUtils.clamp((scrollY-previousY)/Math.max(now-scrollTime,16)*.42,-1,1)
+ previousY=scrollY;scrollTime=now
+}
+function compose(at){
+ const still=reduced.matches
+ const i=Math.min(5,Math.floor(at)),u=at-i
+ const f=smooth((u-.25)/.5)
+ const flight=smooth(at*1.7)*smooth((6-at)*1.9)
+ const night=Math.abs(3-at)<.447
+ document.body.classList.toggle('night',night)
+ wash.style.backgroundColor=tint.copy(tints[i]).lerp(tints[i+1],f).getStyle()
+ wash.style.opacity=flight
+ sky.style.setProperty('--climb',smooth(at/.77)*(1-smooth((at-5.25)/.75)))
+ title.style.opacity=1-smooth(at/.39)
+ if(!still)title.style.transform='translate(-50%,'+(-at*79)+'%) scale('+(1+smooth(at/.5)*.89)+')'
+ else title.style.transform=''
+ base.style.opacity=1-smooth(at/.18)
+ base.style.visibility=at>.3?'hidden':''
+ labels3d.forEach((a,j)=>{
+  if(!a)return
+  const q=at-j
+  const k=smooth((Math.abs(q)-.122)/.217)
+  a.style.opacity=still?1:1-k
+  a.style.transform=still?'':'translate3d(0,'+(q*h*.81-Math.sign(q)*k*h*.2)+'px,0) perspective(900px) rotateY('+(j%2?1:-1)*k*29+'deg)'
+  a.style.pointerEvents=still||k<.7?'auto':'none'
  })
- wash.style.backgroundColor=tint.copy(colors[i]).lerp(colors[i+1],f).getStyle()
- wash.style.opacity=Math.min(smooth(progress*1.35),smooth((6-progress)*1.3))
- $('.progress').style.transform='scaleX('+progress/6+')'
+ meter.style.transform='scaleX('+at/6+')'
+ pin.classList.toggle('joined',at>5.85)
+}
+let renderFilm
+function playFilm(){
+ renderFilm??=movie(world)
+ document.body.classList.add('lite')
+ renderFilm(progress,portrait,flags,reduced.matches)
 }
 function start(){
- const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
  world.append(renderer.domElement)
- renderer.domElement.addEventListener('webglcontextlost',()=>document.body.classList.add('lite'))
- renderer.domElement.addEventListener('webglcontextrestored',()=>{document.body.classList.remove('lite');dirty=true})
- const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,10000)
- camera.position.z=4800
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.12,175)
+ scene.add(camera)
  const hero=character()
- scene.add(hero.root,new T.HemisphereLight(0xfffaff,0xe3e4f4,1.83))
- function light(c,strength,x,y,z){
-  const lamp=new T.DirectionalLight(c,strength)
-  lamp.position.set(x,y,z);scene.add(lamp);return lamp
+ scene.add(hero.root)
+ const ambient=new T.HemisphereLight(0xeef5ff,0xffe8d6,1.71)
+ scene.add(ambient)
+ function light(c,p,x,y,z){
+  const l=new T.DirectionalLight(c,p);l.position.set(x,y,z);scene.add(l);return l
  }
- light(0xfffcf5,1.33,-3,5,5)
- light(0xd3e8ff,.84,4,2,-2)
- light(0xfff9f6,.94,-4,2,-3)
- const coral=new T.MeshStandardMaterial({color:0xff3614,roughness:.39})
- const white=new T.MeshStandardMaterial({color:0xf8faff})
- const dark=new T.MeshStandardMaterial({color:0x20243d})
- const backdrop=makeBackdrop(scene)
- const renderProps=makeScenes(scene,coral,white,dark)
- const threadPath=new T.CatmullRomCurve3(Array.from({length:13},()=>new T.Vector3()))
- const p=threadPath.points
- const tubing=new T.BufferGeometry(),N=192
- const positions=new T.BufferAttribute(new Float32Array((N+1)*6),3)
- tubing.setAttribute('position',positions)
- const triangles=[]
- for(let j=0;j<2*N;j+=2)triangles.push(j,j+1,j+2,j+2,j+1,j+3)
- tubing.setIndex(triangles)
- const thread=new T.Mesh(tubing,new T.MeshBasicMaterial({color:0xfc3e20,side:T.DoubleSide}))
- thread.frustumCulled=false;scene.add(thread)
- const dot=new T.Mesh(new T.SphereGeometry(1,32,22),dark)
- scene.add(dot)
- const mark=$('h1 circle'),contact=$('.finish')
- const v=new T.Vector3(),prev=new T.Vector3()
- function drawThread(t,side,a){
-  const stillMix=smooth(reduced.matches?Math.round(progress):progress)
-  const desktop=[[-.56,-.13],[-.43,.015],[-.258,.065],[-.12,.07],[.027,.025],[.205,-.047],[.346,.014],[.431,.164],[.383,.192],[.35,.118],[.387,.003],[.46,-.035],[.58,.034]]
-  for(let i=0;i<p.length;i++){
-   const [px,py]=desktop[i],u=i/12
-   let bx=hero.root.position.x+Math.cos(6*u+1.5)*(portrait?1:side)*a*(portrait?3:2.63)
-   let by=hero.root.position.y+a*((portrait?1.54:1.82)-4.8*u)+(i===0?h*.5:0)
-   if(portrait&&i===0){bx=w*.62;by=hero.root.position.y+a*1.81}
-   const mix=stillMix
-   p[i].set(px*w*(1-mix)+bx*mix,(-h*(portrait?.161:.245)+py*Math.min(w,h)*1.21+Math.sin(t+i)*6)*(1-mix)+by*mix,(-2+Math.sin(6*u)*.5)*a)
+ const sun=light(0xfffaf0,1.67,-5,6,4)
+ const edge=light(0xc4dfff,1.47,4,4,-4)
+ light(0xfff0eb,.62,-5,0,-3)
+ const red=new T.MeshStandardMaterial({color:0xfc3216,roughness:.31})
+ const white=new T.MeshStandardMaterial({color:0xf7f8fc,roughness:.5})
+ const ink=new T.MeshStandardMaterial({color:0x141628,roughness:.31})
+ const props=makeScenes(scene,red,white,ink)
+ const backdrop=makeBackdrop(scene),fly=flight(scene,camera)
+ // Camera keyframes are focus height, viewing span, azimuth, elevation,
+ // normalized lateral and vertical lens shifts, bank, then body bearing.
+ const shots=[
+  [0,0,22.8,.035,.075,0,.06,0,0],
+  [.23,-1.15,13.4,.39,.19,.025,.06,-.039,-.04],
+  [.51,-.77,5.7,.86,.16,.04,0,-.11,.07],
+  [.72,-.25,4.56,.14,-.04,.195,-.014,-.025,-.07],
+  [1,-.98,6.9,-.35,.04,.235,.037,0,-.3],
+  [1.36,-3.2,12.2,-1.57,.32,.1,-.04,.18,-.34],
+  [1.62,-3.5,17.5,-3.89,.73,-.054,0,-.16,-.47],
+  [2,-3.84,17.7,-6.65,.1,-.233,0,-.024,-.12],
+  [2.4,-3.46,12.84,-7.46,-.38,-.09,.027,-.17,-.46],
+  [2.65,-1.23,6.7,-6.19,-.18,.06,.01,.18,-.28],
+  [3,-2.16,10.23,-5.88,.07,.24,-.045,.027,.15],
+  [3.46,-3.98,16.3,-5.24,.91,0,0,-.26,.32],
+  [3.68,-4.4,13.5,-5.96,1.09,-.083,0,-.04,.1],
+  [4,-4.6,16.25,-6.75,.18,-.25,.012,0,-.21],
+  [4.38,-4.36,12.6,-7.54,.18,-.077,0,-.19,.14],
+  [4.6,-4,15.82,-8.27,.06,.054,0,.21,.28],
+  [5,-4.09,16.75,-12.32,.14,.227,-.017,.01,.07],
+  [5.36,-3.8,19.2,-12.1,-.47,.11,.09,.19,.56],
+  [5.62,-.65,5.38,-11.58,.27,0,-.03,.09,.54],
+  [6,-1.4,8.8,-12.08,.088,-.262,-.076,0,.57]
+ ]
+ const values=[]
+ function track(at){
+  let j=0
+  while(j<shots.length-2 && shots[j+1][0]<at)j++
+  const a=shots[j],b=shots[j+1],d=shots[Math.max(j-1,0)],e=shots[Math.min(j+2,shots.length-1)]
+  const len=b[0]-a[0],v=(at-a[0])/len
+  // Monotone Hermite interpolation prevents the camera crossing an object
+  // when an adjacent shot reverses direction.
+  for(let k=1;k<a.length;k++){
+   const delta=b[k]-a[k]
+   const from=(a[k]-d[k])*delta>0?(b[k]-d[k])*len/(b[0]-d[0]):0
+   const to=(e[k]-b[k])*delta>0?(e[k]-a[k])*len/(e[0]-a[0]):0
+   values[k-1]=mix(a[k],b[k],smooth(v))+v*(1-v)*((1-v)*from-v*to)
   }
-  if(!portrait){
-   p[0].x-=w*.36*(1-stillMix)
-   p[0].y+=h*.56*stillMix
-  }
-  prev.copy(p[0])
-  const r=Math.max(1.2,.00122*w)
-  for(let j=0;j<=N;j++){
-   threadPath.getPoint(j/N,v)
-   const dx=v.x-prev.x,dy=v.y-prev.y,len=Math.hypot(dx,dy)||1
-   positions.setXYZ(2*j,v.x-r*dy/len,v.y+r*dx/len,v.z)
-   positions.setXYZ(2*j+1,v.x+r*dy/len,v.y-r*dx/len,v.z)
-   prev.copy(v)
-  }
-  positions.needsUpdate=true
-  const at=reduced.matches?Math.round(progress):progress
-  const start=smooth(at*2.6),end=smooth((at-5.55)/.45)
-  const j=Math.min(5,Math.floor(at))
-  const d=[.29,.39,.37,.32,.35,.3,.34]
-  const u=d[j]+(d[j+1]-d[j])*smooth(at-j)
-  threadPath.getPoint(u,dot.position)
-  mark.style.visibility=at>.002?'hidden':'visible'
-  dot.visible=at>.002
-  let size=Math.max(6,Math.min(w*.011,15))
-  if(at>.002&&at<.4){
-   const bb=mark.getBoundingClientRect()
-   dot.position.x=dot.position.x*start+(bb.x+bb.width/2-w/2)*(1-start)
-   dot.position.y=dot.position.y*start+(h/2-bb.y-bb.height/2)*(1-start)
-   size=size*start+bb.width*.5*(1-start)
-  }
-  contact.classList.toggle('joined',end>.95)
-  if(end>0){
-   const bb=contact.getBoundingClientRect()
-   dot.position.lerp(v.set(bb.left-w/2+bb.width/2,h/2-bb.top-bb.height*.229,50),end)
-   size=size*(1-end)+bb.height*.067*end
-  }
-  // The travelling dot follows the depth of the thread behind the face.
-  if(start<1||end>0)dot.position.z=a*1.9
-  dot.scale.setScalar(size)
-  dot.material=at>.3?coral:dark
+  return values
  }
- let dpr=Math.min(devicePixelRatio,1.55),last=0,slow=0
+ let dpr=Math.min(devicePixelRatio,1.55),slow=0,last=-1,at=0,lost=false
  function resize(){
   measure()
-  camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2
-  camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(dpr,2100/w))
+  renderer.setPixelRatio(Math.min(dpr,2300/w))
   renderer.setSize(w,h,false)
  }
  resize();addEventListener('resize',resize)
-
- function frame(now){
-  requestAnimationFrame(frame)
-  if(!nav.hidden||document.hidden||reduced.matches&&!dirty||renderer.getContext().isContextLost())return
-  if(!dirty&&!reduced.matches&&now-last<14)return
-  const dt=Math.min(.15,(now-last)/1000)
-  if(last&&dt>.033)slow++;else slow=Math.max(0,slow-1)
-  if(slow>7&&dpr>.64){dpr=Math.max(.64,dpr*.8);resize();slow=0}
+ renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;document.body.classList.add('lite')})
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;document.body.classList.remove('lite');dirty=true})
+ const target=new T.Vector3(),cameraVector=new T.Vector3()
+ function frame(now,capture){
+  if(!capture) requestAnimationFrame(time=>frame(time))
+  if(!nav.hidden||document.hidden||reduced.matches&&!dirty)return
+  if(!capture&&!dirty&&now-last<14)return
+  const dt=Math.min(.14,Math.max(0,now-last)/1000)
+  if(dt>.035)slow++;else slow=Math.max(0,slow-1)
+  if(!capture&&slow>10&&dpr>.69){dpr=Math.max(.69,dpr*.82);resize();slow=0}
+  const still=reduced.matches,t=still?0:now*.001
+  if(dirty)update()
+  if(capture){progress=at=capture.pos;velocity=0;flags.fill(+capture.act);actions.fill(+capture.act)}
+  const diff=progress-at
+  at=still||last<0||Math.abs(diff)<.001?progress:at+diff*(1-Math.exp(-dt*24))
+  if(dirty||diff!==0)compose(at)
   last=now
-  if(dirty){update();dirty=false}
-  const still=reduced.matches,t=still?0:now/1000
-  velocity=still?0:velocity*Math.exp(-dt*6)
-  const k=still?1:1-Math.exp(-dt*7)
+  if(lost||lightMode){
+   if(dirty||diff!==0||!renderFilm)playFilm()
+   dirty=false
+   return
+  }
+  dirty=false
+  const k=still?1:1-Math.exp(-dt*7.8)
   gazeX+=((still?0:x)-gazeX)*k;gazeY+=((still?0:y)-gazeY)*k
-  actions.forEach((n,i)=>actions[i]+=(flags[i]-n)*k)
-  sky.style.transform='translate('+gazeX*-.6+'%,'+gazeY*.5+'%)'
-  const at=still?Math.round(progress):progress,i=Math.min(5,Math.floor(at)),f=smooth((at-i-.12)/.76)
-  const blend=arr=>arr[i]*(1-f)+arr[i+1]*f
-  const side=blend([0,1,-1,1,-1,1,-1])
-  const transfer=still?0:Math.sin(f*Math.PI)**2
-  const a0=portrait?Math.min(.267*w,.155*h):Math.min(w*.127,h*.205)
-  const a1=portrait?Math.min(w*.164,h*.085):Math.min(.083*w,.128*h)
-  const a=blend([a0,a1*1.18,a1,a1,a1,a1,a1*1.04])*(1+transfer*.43)
+  velocity=still?0:velocity*Math.exp(-dt*5)
+  actions.forEach((v,i)=>actions[i]+=(flags[i]-v)*k)
+  const pos=still?Math.round(at):at
+  const j=Math.min(5,Math.floor(pos)),f=smooth(pos-j)
+  const blend=a=>mix(a[j],a[j+1],f)
+  let [height,span,theta,pitch,dx,dy,bank,yaw]=track(pos)
+  const ar=w/h
+  const inFlight=smooth((pos-.12)*2)*smooth((6-pos)*2)
+  const crossing=sinPI(f)
+  const approach=smooth(pos*1.78)
+  theta+=gazeX*(.048+.076*approach)
+  pitch+=gazeY*.043
+  if(portrait){
+   const px=blend([1,1.82,1.98,1.95,2.03,2.05,1.56])
+   span*=mix(1,px*Math.max(1,.456/ar),1-.48*crossing)
+   dx*=.07
+   span*=1+.088*(1-approach)
+   dy=mix(.029,blend([0,-.21,-.22,-.24,-.215,-.219,-.25]),approach)*(1-.86*crossing)
+  }else{
+   span*=Math.max(1,1.49/ar)**(.78*approach)
+   dx*=1+.04*(ar<1.3)
+  }
+  camera.aspect=ar
+  camera.fov=blend([25,31,47,38,45,41,33])+crossing*9
+  const view=2*Math.tan(camera.fov*Math.PI/360)
+  const distance=span/view
+  target.set(0,height,0)
+  cameraVector.set(Math.sin(theta)*Math.cos(pitch),Math.sin(pitch),Math.cos(theta)*Math.cos(pitch))
+  camera.position.copy(target).addScaledVector(cameraVector,distance)
+  camera.lookAt(target)
+  camera.rotateZ(bank+.023*velocity)
+  camera.setViewOffset(w,h,-dx*w,dy*h,w,h)
+  const night=1-smooth((Math.abs(pos-3)-.21)/.65)
+  ambient.intensity=1.67-night*.63
+  sun.position.set(-5+Math.sin(pos*3)*2.5,6,4)
+  edge.intensity=1.58+night*2.3
+  edge.color.setRGB(.53+night*.25,.73-night*.29,1)
   const r=hero.root
-  r.scale.setScalar(a)
-  const cy=portrait?Math.min(-.015,.26-.273*w/h-.4*a0/h):.07-Math.min(.235,.125*w/h)
-  r.position.set(portrait?0:side*w*.26,-transfer*h*.14+h*blend([cy,...(portrait?[-.16,-.19,-.19,-.19,-.19,-.16]:[.145,.094,.094,.094,.094,.075])]),0)
-  r.rotation.z=velocity*.056
-  r.rotation.y=-.22*side+.31*transfer*(i%2?1:-1)
-  const wave=still?0:smooth((t-greet)*2.3)*smooth((greet+2.4-t)*2)
-  const lift=Math.max(wave,blend([0,1,.32+.25*actions[0],.68+.26*actions[1],.32+.44*actions[2],.4+.53*actions[3],1]))
-  const blink=still?0:Math.exp(-1*(((t%6.35)-4.5)*18)**2)
-  hero.pose(t,.68*gazeX-.29*side,.6*gazeY-.62*velocity,lift,blend([0,.87,actions[0],1-actions[1],actions[2],.8*actions[3],.85]),blink)
-  drawThread(t,side,a)
-  renderProps(at,t,actions,r,a)
-  backdrop(at,t,transfer,r.position,a,portrait)
+  r.rotation.set(.03*inFlight,yaw,velocity*.05+inFlight*.047*Math.sin(t*1.39+pos*4))
+  r.position.y=inFlight*.142*Math.sin(t*1.49+pos)
+  const wave=still?0:smooth((t-greet)*2.8)*smooth((greet+2.6-t)*2)
+  const raise=blend([.93,.02,.48,.21,.05,.36,.094])
+  const right=mix(raise,1,pos<.5?wave:0)
+  const sway=still?0:(.38+wave*.6)*Math.sin(t*2.15+wave*2.38)*right
+  const blink=still?0:Math.exp(-Math.pow(((t%6.8)-5.18)*18,2))
+  const look=blend([.11,-.085,.54,-.36,.46,-.55,.06])+.43*gazeX
+  const lean=blend([-.102,-.147,.15,-.13,.08,.2,-.12])
+  hero.pose(t,look,.32*gazeY-.14*velocity+blend([0,.07,.1,.45,-.46,-.04,.08]),lean,blink,
+   blend([.02,0,.42+.12*actions[0],.34,0,.3+.32*actions[3],.34]),right,
+   blend([.02,.12,.7,.37+.28*actions[1],.6+.3*actions[2],.54,.81]),inFlight,sway)
+  sky.style.setProperty('--drift',gazeX*-.65+'%')
+  backdrop(pos,t,crossing)
+  props(pos,t,actions,r,1)
+  fly(t,pos,view,ar,portrait,velocity,dx,dy)
   renderer.render(scene,camera)
  }
- frame(0)
+ if(import.meta.env.MODE==='capture'){
+  window.renderStill=(pos,act=false)=>{
+   frame(1200+pos*2800,{pos,act})
+   return renderer.domElement.toDataURL('image/webp',.84)
+  }
+ }else frame(0)
 }
-try{start()}catch(e){console.warn(e);document.body.classList.add('lite');onresize=measure;addEventListener('scroll',update);update()}
+function sinPI(f){return Math.sin(f*Math.PI)}
+try{start()}catch(e){
+ console.warn(e)
+ quality.hidden=true
+ function flat(){
+  if(dirty&&nav.hidden){update();compose(progress);playFilm();dirty=false}
+  requestAnimationFrame(flat)
+ }
+ addEventListener('resize',measure)
+ flat()
+}

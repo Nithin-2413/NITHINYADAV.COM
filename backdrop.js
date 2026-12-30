@@ -1,34 +1,78 @@
 import * as T from 'three'
-
-// Nested, pitched hoops carry the aperture between the different rooms.
+const {PI,sin,cos}=Math
+const tau=PI*2
 export function makeBackdrop(scene){
- const count=26
- const rings=new T.InstancedMesh(new T.TorusGeometry(1,.018,8,88),new T.MeshStandardMaterial({roughness:.43}),count)
- const rotor=new T.Object3D(),color=new T.Color()
- const swatches=[0xffffff,0xfff2db,0x80baff,0xb6acf9,0xffb778,0x75c9b6,0xffffff].map(n=>new T.Color(n))
- rings.frustumCulled=false
- scene.add(rings)
- return (at,t,transfer,anchor,a,portrait)=>{
-  const phase=Math.min(5,Math.floor(at)),f=at-phase
-  const gate=Math.min(1,at*1.7,(6-at)*1.7)
-  rings.visible=gate>.01
-  if(!rings.visible)return
-  const scale=a*(portrait?1.01:1.15)
-  rings.position.set(anchor.x,anchor.y-.45*a,-7*a)
-  rings.scale.setScalar(scale)
-  const rotation=.1*Math.sin(.4*t)+at*.87
-  for(let i=0;i<count;i++){
-   const u=i/(count-1)
-   const radius=1.86+1.24*u+transfer*1.6+6*(1-gate)
-   rotor.position.set(.33*Math.cos(u*4+rotation),.29*Math.sin(u*4+rotation),-u*1.8)
-   rotor.rotation.set(.26*Math.sin(at*2.2+u*3),.46*Math.cos(at*1.63+u*2),rotation+u*.88)
-   rotor.scale.set(radius,radius*(.95+.13*Math.sin(u*4+at)),radius)
-   rotor.updateMatrix()
-   rings.setMatrixAt(i,rotor.matrix)
-   color.copy(swatches[phase]).lerp(swatches[phase+1],f).multiplyScalar(.84+u*.24)
-   rings.setColorAt(i,color)
+ const stage=new T.Group()
+ scene.add(stage)
+ const texture=document.createElement('canvas');texture.width=texture.height=128
+ const ctx=texture.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64)
+ g.addColorStop(0,'#ffffffff');g.addColorStop(.38,'#ffffffbb');g.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
+ const map=new T.CanvasTexture(texture)
+ const ground=new T.Group();stage.add(ground)
+ for(const [x,z,w,d,opacity] of [[.65,.15,4.7,2.4,.46],[-.94,.16,2.8,2.1,.63],[.94,.16,2.8,2.1,.63]]){
+  const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x152303,opacity}))
+  m.rotation.x=-PI/2;m.position.set(x,-9.688,z)
+  ground.add(m)
+ }
+ // The flight passes through different depths of a circular paper installation.
+ const rails=new T.Group();scene.add(rails)
+ const strip=new T.BoxGeometry(.19,.54,3.1)
+ const material=new T.MeshStandardMaterial({roughness:.36})
+ const arch=new T.InstancedMesh(strip,material,132)
+ rails.add(arch);arch.frustumCulled=false
+ const pivot=new T.Object3D(),color=new T.Color()
+ for(let j=0;j<132;j++){
+  const a=j/132*tau
+  pivot.position.set(6*cos(a),6*sin(a),sin(3*a)*.62)
+  pivot.rotation.set(a*.5,0,a,'ZXY')
+  pivot.updateMatrix()
+  arch.setMatrixAt(j,pivot.matrix)
+  arch.setColorAt(j,color.setHSL(.583+.046*sin(4*a),.68,.76+.11*cos(a)))
+ }
+ const dust=new T.BufferGeometry(),stars=[]
+ for(let i=0;i<640;i++){
+  const a=i*2.39995,r=5+(i%31)
+  stars.push(r*sin(a),r*cos(a)-3,Math.sin(i*1.378)*18)
+ }
+ dust.setAttribute('position',new T.Float32BufferAttribute(stars,3))
+ const sparks=new T.Points(dust,new T.PointsMaterial({size:.15,map,opacity:.95,transparent:true,depthWrite:false}))
+ scene.add(sparks)
+ const planet=new T.Group()
+ scene.add(planet)
+ const paths=[]
+ for(let i=0;i<4;i++){
+  const orbit=new T.Group()
+  const mat=new T.MeshBasicMaterial({color:0xbad1ff,transparent:true,opacity:.65})
+  const ring=new T.Mesh(new T.TorusGeometry(5+i*.26,.008,5,140),mat)
+  orbit.add(ring)
+  const satellite=new T.Mesh(new T.SphereGeometry(.138,20,16),new T.MeshBasicMaterial({color:i%2?0xffffff:0xff6640}))
+  orbit.add(satellite)
+  orbit.rotation.set(.45+i*.72,.23+i*.42,.5*i)
+  paths.push(satellite);planet.add(orbit)
+ }
+ planet.position.y=-3.3
+ return (at,t,trans)=>{
+  const range=(x,w)=>1-T.MathUtils.smoothstep(Math.abs(at-x),w*.58,w)
+  ground.visible=at<.34||at>5.84
+  ground.children.forEach((m,i)=>m.material.opacity=(i?.6:.47)*(range(0,.34)+range(6,.16)))
+  sparks.visible=at>.23&&at<5.87
+  sparks.material.opacity=Math.min(1,range(3,1.1)+trans*.82)
+  sparks.rotation.set(.051*t+at,at*1.2,.3*t*.1)
+  rails.visible=at>1.16&&at<2.84
+  if(rails.visible){
+   rails.position.set(0,-3.75,-1.6)
+   rails.rotation.set(sin(at*3.1)*.41,.51*cos(at*3.77),at*2+t*.035)
+   rails.scale.setScalar(1+5*(1-range(2,.84)))
   }
-  rings.instanceMatrix.needsUpdate=true
-  rings.instanceColor.needsUpdate=true
+  planet.visible=at>2.33&&at<3.73
+  if(planet.visible){
+   planet.rotation.y=at*2.2+t*.18
+   paths.forEach((obj,i)=>{
+    const a=t*(i%2?.46:-.37)+3*i+at*7
+    obj.position.set((5+.26*i)*cos(a),(5+.26*i)*sin(a),0)
+   })
+   planet.scale.setScalar(1+4*(1-range(3,.67)))
+  }
  }
 }

@@ -1,83 +1,145 @@
 import * as T from 'three'
+
+const V = T.Vector3
+const {sin,cos,PI,pow,exp}=Math
+const tau=2*PI
 export function character(){
+ const root=new T.Group()
  const group=(parent,x=0,y=0,z=0)=>{
-  const g=new T.Group()
-  g.position.set(x,y,z);parent?.add(g);return g
+  const node=new T.Group(); node.position.set(x,y,z);parent.add(node);return node
  }
- const root=group(),head=group(root),body=group(root)
- const vinyl=new T.MeshStandardMaterial({color:0xf8f9ff,roughness:.48})
- const soft=new T.MeshStandardMaterial({color:0xd8dbe6,roughness:.65})
- const black=new T.MeshStandardMaterial({color:0x010102,roughness:.94,metalness:.85})
- const sphere=new T.SphereGeometry(1,32,20)
- function shape(parent,geo,mat,x,y,z,a,b,c){
-  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(a,b,c);parent.add(m);return m
+ // Inclined head and body share a neckline. The limb surfaces are continuous
+ // through the elbow so the profile stays inflated at any bend angle.
+ const body=group(root),head=group(root,0,0,.34)
+ const white=new T.MeshStandardMaterial({color:0xf8f9ff,roughness:.45})
+ const skin=white.clone();skin.vertexColors=true
+ const inlay=new T.MeshStandardMaterial({color:0xc6c6d2,roughness:.6})
+ const ink=new T.MeshStandardMaterial({color:0x010101,roughness:.85,metalness:.77})
+ const small=new T.SphereGeometry(1,28,18)
+ function mesh(parent,geo,mat,x=0,y=0,z=0){
+  const m=new T.Mesh(geo,mat)
+  m.position.set(x,y,z);parent.add(m);return m
  }
- function ball(parent,x,y,z,a,b,c,mat=vinyl){
-  return shape(parent,sphere,mat,x,y,z,a,b,c)
+ function oval(parent,x,y,z,a,b,c,mat=white){
+  const m=mesh(parent,small,mat,x,y,z);m.scale.set(a,b,c);return m
  }
- // Shape inflated panels with broad contact shading at the seams.
- function panel(parent,y,a,b,c,taper,isHead=false){
-  const geo=new T.SphereGeometry(1,88,64),p=geo.attributes.position,colors=[]
-  for(let j=0;j<p.count;j++){
-   const h=p.getY(j),k=(1-taper*h)*(1+.045*h*h)
-   p.setXYZ(j,p.getX(j)*k,h,p.getZ(j)*k)
-   const occlusion=isHead?.18*Math.pow(Math.max(0,-h),6):.69*Math.exp((h-1)*20)+.22*Math.pow(Math.abs(p.getX(j)),6)
-   colors.push(1-occlusion,1-occlusion,1-.93*occlusion)
+ function wire(parent,pts,radius,mat){
+  const path=new T.CatmullRomCurve3(pts.map(p=>new V(...p)))
+  return mesh(parent,new T.TubeGeometry(path,32,radius,7),mat)
+ }
+ // Cross sections measured in half-head widths, from crown to sole.
+ function form(parent,sections,shade){
+  const profile=new T.CatmullRomCurve3(sections.map(p=>new V(...p)))
+  const geo=new T.BufferGeometry(),xyz=[],ao=[],faces=[]
+  const M=64,N=48
+  for(let i=0;i<=N;i++){
+   const {x:r,y,z}=profile.getPoint(i/N)
+   for(let k=0;k<M;k++){
+    const a=k*tau/M,x=r*sin(a),depth=z*cos(a)
+    xyz.push(x,y,depth)
+    const value=shade(x,y,depth)
+    ao.push(value,value,value*.996)
+    if(i<N){
+     const n=i*M+k,b=i*M+(k+1)%M
+     faces.push(n,n+M,b,b,n+M,b+M)
+    }
+   }
   }
-  geo.computeVertexNormals()
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const mat=vinyl.clone();mat.vertexColors=true
-  return shape(parent,geo,mat,0,y,0,a,b,c)
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(ao,3))
+  geo.setIndex(faces);geo.computeVertexNormals()
+  return mesh(parent,geo,skin)
  }
- panel(head,0,1,.666,.79,.058,true)
- panel(body,-3.55,2.18,2.98,1.78,.17)
+ form(head,[[0,.67,0],[.42,.618,.317],[.75,.46,.56],[.95,.21,.736],[1,-.035,.788],[.947,-.29,.75],[.768,-.49,.59],[.48,-.611,.38],[0,-.661,0]],
+  (x,y)=>1-.2*pow(Math.max(0,-y/.66),4))
  const eyes=[]
  for(const s of [-1,1]){
-  const eye=ball(head,s*.457,.055,.704,.13,.127,.039,black)
-  eye.rotation.y=s*.38;eyes.push(eye)
+  const eye=oval(head,s*.451,.062,.705,.129,.129,.034,ink)
+  eye.rotation.y=s*.36;eyes.push(eye)
  }
- const path=new T.QuadraticBezierCurve3(new T.Vector3(-.465,.055,.706),new T.Vector3(0,.052,.885),new T.Vector3(.465,.055,.706))
- shape(head,new T.TubeGeometry(path,32,.012,8,false),black,0,0,0,1,1,1)
- const badge=group(body,.95,-1.81,1.12)
- badge.rotation.order='YXZ';badge.rotation.y=.38;badge.rotation.x=-.53
- ball(badge,0,0,0,.292,.278,.042,soft)
- ball(badge,0,0,.018,.278,.26,.04)
- const line=new T.CurvePath()
- const pts=[[-.27,0],[-.15,0],[-.1,.05],[.1,.05],[.15,0],[.27,0]]
- for(let i=1;i<pts.length;i++)line.add(new T.LineCurve3(new T.Vector3(...pts[i-1],.057),new T.Vector3(...pts[i],.057)))
- shape(badge,new T.TubeGeometry(line,30,.005,6,false),soft,0,0,0,1,1,1)
- const arms=[], target=new T.Quaternion(), neutral=new T.Quaternion(), axis=new T.Vector3(1,0,0)
+ wire(head,[[-.46,.062,.702],[-.21,.06,.774],[0,.06,.791],[.21,.06,.774],[.46,.062,.702]],.011,ink)
+ form(body,[[0,-.365,0],[.74,-.54,.63],[1.29,-.96,1.05],[1.67,-1.58,1.41],[1.9,-2.48,1.71],[1.99,-3.42,1.855],[2.25,-4.57,2.04],[2.48,-5.78,2.21],[2.34,-6.63,2.126],[2,-7.14,1.89],[1.45,-7.56,1.41],[.78,-7.811,.78],[0,-7.91,0]],
+  (x,y,z)=>1-.85*exp((y+.365)*2.75)-.39*exp(-pow((Math.abs(x)-2.15)/.7,2)-pow(z/1.18,2)-pow((y+3.8)/3.9,2)))
+ const seam=new T.MeshStandardMaterial({color:0xe3e3ef,roughness:.9})
+ const waist=mesh(body,new T.TorusGeometry(1.995,.004,6,80),seam,0,-3.426,0)
+ waist.rotation.x=PI/2;waist.scale.y=.932
+ const badge=group(body,.92,-1.71,1.245)
+ badge.rotation.order='YXZ';badge.rotation.y=.477;badge.rotation.x=-.385
+ oval(badge,0,0,0,.302,.294,.064,inlay)
+ oval(badge,0,0,.021,.285,.28,.054)
+ wire(badge,[[-.281,0,.038],[-.17,0,.066],[-.11,.065,.073],[.11,.065,.073],[.17,0,.066],[.28,0,.038]],.009,inlay)
+ const legs=[],arms=[]
  for(const s of [-1,1]){
-  const arm=group(body,1.48*s,-1.73,0)
-  const upper=ball(arm,0,-.8,0,.666,1.36,.73)
-  const elbow=group(arm,0,-1.58,0)
-  ball(elbow,0,-.77,0,.75,1.46,.8)
-  const palm=group(elbow,0,-1.99,0)
-  ball(palm,0,0,0,.66,.67,.46)
-  for(let i=-1;i<=1;i++){
-   const finger=group(palm,i*.37,-.4,0)
-   finger.rotation.z=i*.16
-   ball(finger,0,-.255,0,.19,.465-Math.abs(i)*.069,.214)
+  const leg=group(body,s*.976,-6.52,0)
+  form(leg,[[0,.4,0],[.84,.11,.86],[1.018,-.72,1.03],[1.015,-1.62,1.068],[.9,-2.42,1.023],[.69,-3,.889],[.48,-3.168,.66],[0,-3.18,0]],
+   (x,y,z)=>1-.59*exp(-pow((y+.56)/1.15,2))-.28*exp(-pow((x+s)/.31,2))-.42*exp(-pow((y+3.18)/.29,2)))
+  legs.push({s,leg})
+  const hand=group(body)
+  oval(hand,0,0,0,.485,.48,.354)
+  for(let j=-1;j<=1;j++){
+   const finger=group(hand,j*.27,-.21,0)
+   finger.rotation.z=j*.089
+   finger.rotation.x=-.18
+   oval(finger,0,-.29,0,.161,.426-.053*Math.abs(j),.168)
   }
-  ball(palm,-s*.54,-.18,-.12,.234,.45,.26).rotation.z=-s*.56
-  arms.push({arm,elbow,palm,s,upper})
-  ball(body,s*.87,-6.22,0,.80,1.06,.96)
+  oval(hand,-s*.424,-.04,.124,.181,.348,.216).rotation.z=-s*.38
+  const geo=new T.BufferGeometry(),M=26,N=32
+  const points=new T.BufferAttribute(new Float32Array((N+1)*M*3),3)
+  const colors=[],faces=[]
+  for(let i=0;i<=N;i++){
+   for(let j=0;j<M;j++){
+    const c=(.98-.31*Math.max(0,-s*sin(j*tau/M)))*(i===15?.889:1)
+    colors.push(c,c,c)
+    if(i<N){
+     const k=i*M+j,b=i*M+(j+1)%M
+     faces.push(k,k+M,b,b,k+M,b+M)
+    }
+   }
+  }
+  geo.setIndex(faces);geo.setAttribute('position',points)
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  mesh(body,geo,skin).frustumCulled=false
+  const spine=new T.CatmullRomCurve3(Array.from({length:6},()=>new V()))
+  const axis=new V(),side=new V(),front=new V(),pos=new V()
+  const radii=[0,.42,.589,.674,.728,.782,.731,.611,.417,.06]
+  function bend(lift,reach,wave){
+   const p=spine.points
+   p[0].set(s*1.38,-1.04,0)
+   p[1].set(s*(2.04+.22*lift),-1.98,.04)
+   p[2].set(s*(2.58+.85*lift),-3.27+.55*lift,.12+.63*reach)
+   p[3].set(s*(2.99+1.38*lift-.33*reach),-4.79+2.75*lift,.25+reach*1.6+lift*.54)
+   p[4].set(s*(3.08+1.36*lift-.61*reach+wave*.22),-6.03+5.38*lift+reach*.95,.4+reach*2.98+.91*lift)
+   p[5].set(s*(2.9+1.66*lift-.95*reach+wave*.56),-6.72+6.97*lift+1.57*reach,.49+reach*3.55+lift*1.1)
+   hand.position.copy(p[5])
+   hand.rotation.order='ZXY'
+   hand.rotation.set(-reach*1.03-.19,s*(1.08-lift*.94-reach*.81),s*(-.49+lift*3.39+wave*.39))
+   for(let i=0;i<=N;i++){
+    const u=i/N,ri=u*(radii.length-1),j=Math.min(radii.length-2,Math.floor(ri))
+    const r=T.MathUtils.lerp(radii[j],radii[j+1],ri-j)
+    spine.getPoint(u,pos);spine.getTangent(u,axis)
+    // Local frame rotates with the arm without pinching at the wrist.
+    side.set(cos(u*lift*2.8),s*sin(u*lift*2.8),0)
+    front.crossVectors(axis,side).normalize()
+    side.crossVectors(front,axis).normalize()
+    for(let k=0;k<M;k++){
+     const a=tau*k/M,v=sin(a)*r,z=cos(a)*r
+     points.setXYZ(i*M+k,pos.x+side.x*v+front.x*z,pos.y+side.y*v+front.y*z,pos.z+side.z*v+front.z*z)
+    }
+   }
+   points.needsUpdate=true;geo.computeVertexNormals()
+  }
+  arms.push(bend)
  }
- function pose(t,x,y,lift,focus,blink){
-  const breath=Math.sin(t*1.8)
-  head.rotation.set(-y*.21+.09*focus,x*.46,-.125+.064*x+.018*breath+.19*focus)
-  head.position.set(x*.045,breath*.014,.46)
-  body.scale.y=1+breath*.003
-  for(const eye of eyes)eye.scale.y=.127*(1-blink*.94)
-  for(const {s,arm,elbow,palm} of arms){
-   const amount=s<0?lift:Math.max(0,lift-.12)*1.12
-   arm.rotation.order='ZXY'
-   arm.rotation.z=s*(.38+amount*.36)
-   arm.rotation.x=-.03-.6*amount
-   target.copy(arm.quaternion).invert().multiply(neutral.setFromAxisAngle(axis,-2.08))
-   elbow.quaternion.setFromAxisAngle(axis,-.13).slerp(target,amount)
-   palm.rotation.x=-.92*amount
-   palm.rotation.z=s*amount*(.15+.14*Math.sin(t*3))
+ function pose(t,x,y,lean,blink,left,right,reach,flight,wave){
+  head.rotation.set(-y*.39,x*.7,lean+.014*sin(t*1.5),'YXZ')
+  head.position.set(.041*x,.014*sin(t*1.58),.34)
+  body.scale.y=1+.0018*sin(t*1.58)
+  for(const eye of eyes)eye.scale.y=.129*(1-.97*blink)
+  arms[0](left,reach*(1-left),0)
+  arms[1](right,reach*(1-right),wave)
+  for(const {s,leg} of legs){
+   leg.rotation.x=flight*(s*.24+.27)
+   leg.rotation.z=s*.075*flight
   }
  }
  return {root,pose}

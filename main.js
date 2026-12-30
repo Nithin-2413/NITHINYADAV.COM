@@ -1,142 +1,208 @@
 import * as T from 'three'
-const $=s=>document.querySelector(s)
-const menu=$('#menu'), nav=$('nav'), sound=$('#sound')
+import {character} from './character'
+import {makeScenes} from './objects'
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const nav=$('nav'),menu=$('#menu'),sound=$('#sound'),world=$('#world'),wash=$('#wash'),sky=$('#sky')
+const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 function toggle(){
  nav.hidden=!nav.hidden
  menu.setAttribute('aria-expanded',!nav.hidden)
- menu.firstChild.data=nav.hidden?'Menu ':'Close '
+ menu.firstChild.textContent=nav.hidden?'Menu':'Close'
  $('main').inert=!nav.hidden
- if(!nav.hidden) scrollTo({top:0,behavior:'instant'})
+ if(nav.hidden)menu.focus({preventScroll:true})
+ else nav.querySelector('a').focus({preventScroll:true})
+ dirty=true
 }
 menu.onclick=toggle
 nav.onclick=e=>{if(e.target.closest('a'))toggle()}
-onkeydown=e=>{if(e.key==='Escape'&&!nav.hidden){toggle();menu.focus()}}
+onkeydown=e=>{if(e.key==='Escape'&&!nav.hidden)toggle()}
 function clock(){
- $('#time').textContent='India, '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})
+ $('time').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})
 }
 clock();setInterval(clock,10000)
 let audio
 function sweep(){
  if(!audio||sound.ariaPressed!=='true')return
- const src=audio.createBufferSource(),buf=audio.createBuffer(1,audio.sampleRate*.45,audio.sampleRate)
+ const src=audio.createBufferSource(),buf=audio.createBuffer(1,audio.sampleRate*.38,audio.sampleRate)
  const data=buf.getChannelData(0)
- for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*Math.sin(Math.PI*i/data.length)*.15
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*Math.sin(Math.PI*i/data.length)*.16
  src.buffer=buf
  const filter=audio.createBiquadFilter()
- filter.frequency.setValueAtTime(2400,audio.currentTime)
- filter.frequency.exponentialRampToValueAtTime(150,audio.currentTime+.45)
+ filter.frequency.setValueAtTime(3200,audio.currentTime)
+ filter.frequency.exponentialRampToValueAtTime(180,audio.currentTime+.36)
  src.connect(filter).connect(audio.destination);src.start()
 }
 sound.onclick=()=>{
  audio??=new AudioContext()
+ audio.resume()
  sound.ariaPressed=String(sound.ariaPressed!=='true')
  $('#sound span').textContent=sound.ariaPressed==='true'?'Sound on':'Sound off'
 }
-document.addEventListener('click',e=>{if(e.target.closest('button,a,summary'))sweep()})
-const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let target=0,x=0,y=0
-document.querySelectorAll('.controls button').forEach((el,i)=>el.onclick=()=>{
- target=(target+(i?1:2))%3
- $('output').value='0'+(target+1)+' / 03'
+document.addEventListener('click',e=>{if(e.target.closest('button,a'))sweep()})
+$('#copy').onclick=async e=>{
+ const button=e.currentTarget
+ try{await navigator.clipboard.writeText('hello@nithinyadav.com');button.textContent='Copied ✓'}
+ catch{window.prompt('Copy email address','hello@nithinyadav.com')}
+ setTimeout(()=>button.textContent='Copy email',2000)
+}
+const labels=[['Simplify the layout','Reset layout'],['Send a request','Review needed · Reset'],['Connect the tools','Connected · Reset']]
+const flags=[0,0,0],actions=[0,0,0]
+all('.play').forEach((btn,i)=>btn.onclick=()=>{
+ flags[i]=1-flags[i]
+ btn.textContent=labels[i][flags[i]]
+ btn.setAttribute('aria-pressed',!!flags[i]);dirty=true
 })
-onpointermove=e=>{x=e.clientX/innerWidth-.5;y=e.clientY/innerHeight-.5}
-let drag=0,start=null,initial=0
-const home=$('#home')
-home.onpointerdown=e=>{
- if(e.target.closest('button,a')||e.button!==0)return
- start=e.clientX
- initial=drag
- home.setPointerCapture(e.pointerId)
+const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x))
+let w,h,portrait,offsets,dirty=true,x=0,y=0,gazeX=0,gazeY=0,greet=-100
+let progress=0
+const sections=all('section')
+function measure(){
+ w=innerWidth;h=innerHeight;portrait=w/h<=.8
+ offsets=sections.map(s=>s.offsetTop)
+ dirty=true
 }
-home.onpointermove=e=>{
- if(start!==null)drag=initial+(e.clientX-start)*5/innerWidth
+measure()
+new ResizeObserver(measure).observe(document.body)
+addEventListener('scroll',()=>dirty=true,{passive:true})
+onpointermove=e=>{x=e.clientX/w*2-1;y=1-2*e.clientY/h}
+onpointerdown=e=>{
+ if(!e.target.closest('button,a')&&e.clientY>h*.43){
+ greet=performance.now()/1000;sweep()
+ }
 }
-home.onlostpointercapture=()=>{start=null}
-function create(){
- const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
- $('#art').append(renderer.domElement)
- const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,10)
- camera.position.z=4
- const label=document.createElement('canvas'),ctx=label.getContext('2d')
- label.width=3500;label.height=800
- ctx.fillStyle='#141412';ctx.font='900 940px Arial';ctx.letterSpacing='-34px'
- const w=ctx.measureText('NITHIN').width
- ctx.scale(3370/w,1);ctx.fillText('NITHIN',0,735)
- const texture=new T.CanvasTexture(label)
- texture.colorSpace=T.SRGBColorSpace
- const title=new T.Mesh(new T.PlaneGeometry(1.87,.427),new T.MeshBasicMaterial({map:texture,alphaTest:.45}))
- scene.add(title)
- const count=160,disc=new T.SphereGeometry(1,40,16)
- const metal=new T.ShaderMaterial({
- vertexShader:`varying vec3 N; varying float r;
- void main(){
- mat3 m=mat3(instanceMatrix);
- N=normalMatrix*m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
- r=length(position.xy);
- gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
- }`,
- fragmentShader:`varying vec3 N; varying float r;
- void main(){
- vec3 n=normalize(N),v=reflect(vec3(0.,0.,-1.),n);
- float a=v.y+.37*v.x+.22*sin(v.z*4.+v.x*2.);
- float l=.08+.73*smoothstep(-.1,.16,a)+.55*exp(-pow(abs(a+.54)*7.,2.));
- l+=.4*exp(-pow(abs(a-.13)*28.,2.))-.58*smoothstep(.7,1.,a);
- l+=.16*cos(v.x*9.+v.z*4.);
- l*=.24+.78*smoothstep(.72,1.,r);
- l+=.46*pow(1.-abs(n.z),3.);
- gl_FragColor=vec4(vec3(.99,1.,1.035)*max(.045,l),1.);
- }`
- })
- const ring=new T.InstancedMesh(disc,metal,count)
- ring.frustumCulled=false
- scene.add(ring)
+const colors=['#bbd9ee','#f6efe3','#a9cbfa','#cabcf3','#f8c9a1','#bfddff'].map(c=>new T.Color(c))
+const tint=new T.Color()
+function update(){
+ let i=0
+ while(i<4&&scrollY>=offsets[i+1])i++
+ progress=i+clamp((scrollY-offsets[i])/(offsets[i+1]-offsets[i]))
+ const f=smooth(progress-i)
+ wash.style.backgroundColor=tint.copy(colors[i]).lerp(colors[i+1],f).getStyle()
+ wash.style.opacity=Math.min(smooth(progress*1.35),smooth((5-progress)*1.3))
+ $('.progress').style.transform='scaleX('+progress/5+')'
+}
+function start(){
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
+ world.append(renderer.domElement)
+ renderer.domElement.addEventListener('webglcontextlost',()=>document.body.classList.add('lite'))
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{document.body.classList.remove('lite');dirty=true})
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,10000)
+ camera.position.z=4800
+ const hero=character()
+ scene.add(hero.root,new T.HemisphereLight(0xfffaff,0xe3e4f4,1.83))
+ function light(c,strength,x,y,z){
+  const lamp=new T.DirectionalLight(c,strength)
+  lamp.position.set(x,y,z);scene.add(lamp);return lamp
+ }
+ light(0xfffcf5,1.33,-3,5,5)
+ light(0xd3e8ff,.84,4,2,-2)
+ light(0xfff9f6,.94,-4,2,-3)
+ const coral=new T.MeshStandardMaterial({color:0xff3614,roughness:.39})
+ const white=new T.MeshStandardMaterial({color:0xf8faff})
+ const dark=new T.MeshStandardMaterial({color:0x20243d})
+ const renderProps=makeScenes(scene,coral,white,dark)
+ const threadPath=new T.CatmullRomCurve3(Array.from({length:13},()=>new T.Vector3()))
+ const p=threadPath.points
+ const tubing=new T.BufferGeometry(),N=192
+ const positions=new T.BufferAttribute(new Float32Array((N+1)*6),3)
+ tubing.setAttribute('position',positions)
+ const triangles=[]
+ for(let j=0;j<2*N;j+=2)triangles.push(j,j+1,j+2,j+2,j+1,j+3)
+ tubing.setIndex(triangles)
+ const thread=new T.Mesh(tubing,new T.MeshBasicMaterial({color:0xfc3e20,side:T.DoubleSide}))
+ thread.frustumCulled=false;scene.add(thread)
+ const dot=new T.Mesh(new T.SphereGeometry(1,32,22),dark)
+ scene.add(dot)
+ const mark=$('h1 circle'),contact=$('.email')
+ const v=new T.Vector3(),prev=new T.Vector3()
+ function drawThread(t,side,a){
+  const stillMix=smooth(reduced.matches?Math.round(progress):progress)
+  const desktop=[[-.56,-.13],[-.43,.015],[-.258,.065],[-.12,.07],[.027,.025],[.205,-.047],[.346,.014],[.431,.164],[.383,.192],[.35,.118],[.387,.003],[.46,-.035],[.58,.034]]
+  for(let i=0;i<p.length;i++){
+   const [px,py]=desktop[i],u=i/12
+   let bx=hero.root.position.x+Math.cos(6*u+1.5)*(portrait?1:side)*a*(portrait?3:2.63)
+   let by=hero.root.position.y+a*((portrait?1.54:1.82)-4.8*u)+(i===0?h*.5:0)
+   if(portrait&&i===0){bx=w*.62;by=hero.root.position.y+a*1.81}
+   const mix=stillMix
+   p[i].set(px*w*(1-mix)+bx*mix,(-h*(portrait?.161:.245)+py*Math.min(w,h)*1.21+Math.sin(t+i)*6)*(1-mix)+by*mix,(-2+Math.sin(6*u)*.5)*a)
+  }
+  const r=Math.max(1.2,.00122*w)
+  for(let j=0;j<=N;j++){
+   threadPath.getPoint(j/N,v)
+   const dx=v.x-prev.x,dy=v.y-prev.y,len=Math.hypot(dx,dy)||1
+   positions.setXYZ(2*j,v.x-r*dy/len,v.y+r*dx/len,v.z)
+   positions.setXYZ(2*j+1,v.x+r*dy/len,v.y-r*dx/len,v.z)
+   prev.copy(v)
+  }
+  positions.needsUpdate=true
+  const at=reduced.matches?Math.round(progress):progress
+  const start=smooth(at*2.6),end=smooth((at-4.55)/.45)
+  const j=Math.min(4,Math.floor(at))
+  const d=[.29,.39,.17,.32,.18,.34]
+  const u=d[j]+(d[j+1]-d[j])*smooth(at-j)
+  threadPath.getPoint(u,dot.position)
+  mark.style.visibility=at>.002?'hidden':'visible'
+  dot.visible=at>.002
+  let size=Math.max(6,Math.min(w*.011,15))
+  if(at>.002&&at<.4){
+   const bb=mark.getBoundingClientRect()
+   dot.position.x=dot.position.x*start+(bb.x+bb.width/2-w/2)*(1-start)
+   dot.position.y=dot.position.y*start+(h/2-bb.y-bb.height/2)*(1-start)
+   size=size*start+bb.width*.5*(1-start)
+  }
+  if(end>0){
+   const bb=contact.getBoundingClientRect()
+   dot.position.lerp(v.set(bb.left-w/2-16,h/2-bb.top-bb.height/2,50),end)
+   size=size*(1-end)+5*end
+  }
+  dot.position.z=a*1.9
+  dot.scale.setScalar(size)
+  dot.material=at>.3?coral:dark
+ }
+ let dpr=Math.min(devicePixelRatio,1.55),last=0,slow=0
  function resize(){
- const h=$('#home').offsetHeight,w=innerWidth
- camera.top=h/w;camera.bottom=-h/w;camera.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
- renderer.setSize(w,h)
+  measure()
+  camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2
+  camera.updateProjectionMatrix()
+  renderer.setPixelRatio(Math.min(dpr,2100/w))
+  renderer.setSize(w,h,false)
  }
  resize();addEventListener('resize',resize)
- const obj=new T.Object3D(),p=new T.Vector3(),q=p.clone(),weights=[1,0,0]
- const {sin,cos}=Math
- let t=0,last=0,rendered=''
- function curve(a,out){
- const [u,v,w]=weights
- return out.set(
- u*.55*cos(a)+v*.45*sin(2*a)+w*(.33+.12*cos(3*a))*cos(a),
- u*(.235*sin(a)+.05*sin(2*a+t))+v*.29*sin(a)+w*(.33+.12*cos(3*a))*sin(a),
- u*(-.26*sin(a)+.09*cos(2*a+t))+v*.26*cos(a)+w*.23*sin(3*a))
+ reduced.onchange=()=>dirty=true
+ function frame(now){
+  requestAnimationFrame(frame)
+  if(!nav.hidden||document.hidden||reduced.matches&&!dirty)return
+  if(!dirty&&!reduced.matches&&now-last<14)return
+  const dt=Math.min(.15,(now-last)/1000)
+  if(last&&dt>.033)slow++;else slow=Math.max(0,slow-1)
+  if(slow>7&&dpr>.64){dpr=Math.max(.64,dpr*.8);resize();slow=0}
+  last=now
+  if(dirty){update();dirty=false}
+  const still=reduced.matches,t=still?0:now/1000
+  const k=still?1:1-Math.exp(-dt*7)
+  gazeX+=((still?0:x)-gazeX)*k;gazeY+=((still?0:y)-gazeY)*k
+  actions.forEach((n,i)=>actions[i]+=(flags[i]-n)*k)
+  sky.style.transform='translate('+gazeX*-.6+'%,'+gazeY*.5+'%)'
+  const at=still?Math.round(progress):progress,i=Math.min(4,Math.floor(at)),f=smooth((at-i-.12)/.76)
+  const blend=arr=>arr[i]*(1-f)+arr[i+1]*f
+  const side=blend([0,1,-1,1,-1,1])
+  const transfer=still?0:Math.sin(f*Math.PI)**2
+  const a0=portrait?Math.min(.267*w,.155*h):Math.min(w*.127,h*.205)
+  const a1=portrait?Math.min(w*.164,h*.085):Math.min(.083*w,.128*h)
+  const a=blend([a0,a1*1.25,a1,a1,a1,a1*1.24])*(1+transfer*.43)
+  const r=hero.root
+  r.scale.setScalar(a)
+  const cy=portrait?Math.min(-.015,.26-.273*w/h-.4*a0/h):.07-Math.min(.235,.125*w/h)
+  r.position.set(portrait?0:side*w*.239,-transfer*h*.14+h*blend([cy,...(portrait?[-.16,-.19,-.19,-.19,-.16]:[.145,.094,.094,.094,.075])]),0)
+  r.rotation.y=-.22*side+.31*transfer*(i%2?1:-1)
+  const wave=still?0:smooth((t-greet)*2.3)*smooth((greet+2.4-t)*2)
+  const lift=Math.max(wave,blend([0,1,.32+.25*actions[0],.68+.26*actions[1],.32+.44*actions[2],1]))
+  const blink=still?0:Math.exp(-1*(((t%6.35)-4.5)*18)**2)
+  hero.pose(t,.68*gazeX-.29*side,.6*gazeY,lift,blend([0,.87,actions[0],1-actions[1],actions[2],.85]),blink)
+  drawThread(t,side,a)
+  renderProps(at,t,actions,r,a)
+  renderer.render(scene,camera)
  }
- function draw(now){
- requestAnimationFrame(draw)
- if(scrollY>$('#home').offsetHeight||!nav.hidden)return
- const state=[target,drag,camera.top,innerWidth].join()
- if(reduced.matches&&state===rendered)return
- rendered=state
- const dt=Math.min(.05,(now-last)/1000);last=now
- const k=reduced.matches?1:1-Math.exp(-dt*6)
- if(!reduced.matches)t+=dt*.43
- weights.forEach((n,i)=>weights[i]+=((target===i?1:0)-n)*k)
- const scroll=reduced.matches?0:scrollY/innerHeight
- ring.rotation.z=.53+.065*sin(t)+scroll*2
- ring.rotation.y+=((reduced.matches?0:x*.48)+drag-ring.rotation.y)*k
- ring.rotation.x+=((reduced.matches?0:y*.55)-ring.rotation.x)*k
- ring.scale.setScalar(Math.min(1.04,camera.top*1.7)*(1+scroll*.7))
- if(camera.top>1)ring.scale.y*=Math.min(2.1,camera.top)
- ring.position.y=-scroll*camera.top*.84
- title.position.y=scroll*.3
- for(let i=0;i<count;i++){
- const a=i/count*Math.PI*2+t*.042
- curve(a,p);curve(a+.001,q)
- obj.position.copy(p);obj.lookAt(q)
- const radius=.106+.028*cos(3*a+t)+.016*sin(a*2-t)
- obj.scale.set(radius,radius,.0068)
- obj.updateMatrix();ring.setMatrixAt(i,obj.matrix)
- }
- ring.instanceMatrix.needsUpdate=true
- renderer.render(scene,camera)
- }
- draw(0)
- $('h1').style.opacity=0
+ frame(0)
 }
-try{create()}catch(e){console.warn(e);$('.controls').hidden=true;$('.controls').style.display='none'}
+try{start()}catch(e){console.warn(e);document.body.classList.add('lite');onresize=measure;addEventListener('scroll',update);update()}

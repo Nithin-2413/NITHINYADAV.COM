@@ -28,7 +28,7 @@ export function movie(host){
  return (at,portrait,still)=>{
   const folder=portrait?'tall/':'wide/'
   const anchor=Math.round(at)
-  const n=still&&anchor>=2&&anchor<=5?120+anchor:Math.round((still?anchor:at)*120/7)
+  const n=still&&at>.31&&at<.73?9:still&&anchor>=2&&anchor<=5?120+anchor:Math.round((still?anchor:at)*120/7)
   if(wanted===folder+n)return
   wanted=folder+n
   const frame=load(wanted,true)

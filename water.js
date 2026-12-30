@@ -30,7 +30,7 @@ export function surface(scene,renderer,clock){
     c=mix(c,vec3(.93,1.,1.),foam)+vec3(glitter*2.6);
     if(!gl_FrontFacing)c=mix(vec3(.005,.24,.43),vec3(.32,.86,.99),.32+smoothstep(.22,.7,abs(r.y))*.51);
     c=mix(c,vec3(.587,.849,.975),smoothstep(34.,87.,d));
-    gl_FragColor=vec4(c,(1.-smoothstep(4.01,4.48,phase))*smoothstep(.1,.8,d));
+    gl_FragColor=vec4(c,(smoothstep(3.33,3.85,phase)*(1.-smoothstep(4.01,4.48,phase)))*smoothstep(.1,.8,d));
     #include <colorspace_fragment>
    }`
   }))
@@ -53,19 +53,19 @@ export function surface(scene,renderer,clock){
    float meniscus=exp(-abs(delta)*49.)*crossing;
    float liquid=underwater*(1.-deep);
    vec2 drift=vec2(sin(uv.y*24.+t)+sin(uv.y*8.+uv.x*13.-t),cos(uv.x*13.+t)+sin(uv.y*7.-t));
-   uv+=drift*(.0021*liquid+.011*meniscus)+vec2(.0,.048*meniscus);
+   uv+=drift*(.0011*liquid+.011*meniscus)+vec2(.0,.048*meniscus);
    vec3 c=texture2D(image,clamp(uv,.001,.999)).rgb;
    c=mix(c,vec3(.01,.32,.45),.27*crossing*underwater);
    c+=vec3(.43,.8,.91)*meniscus*(.52+.28*sin(delta*181.));
    float s=(v.x-.74)/(1.37-v.y);
    float rays=pow(.5+.5*cos(s*54.+.57*sin(9.*s+t*.43)+.67*sin(s*16.-t*.51)),5.)*.47+pow(.5+.5*cos(91.*s+t*.27),3.)*.22;
    float l=rays*pow(v.y,.87)*(.4+.6*(1.-abs(v.x-.66)));
-   c+=vec3(.24,.63,.84)*l*.32*liquid;
+   c+=vec3(.24,.63,.84)*l*.16*liquid;
    vec2 p=vec2(v.x*resolution.x/resolution.y,v.y)*12.;
    float a=sin(p.x+sin(p.y+t*.69))+cos(p.y*1.23+sin(p.x-t*.77));
    float b=sin(p.x*.92+sin(p.y*.75-t*.65))+cos(p.y+sin(p.x+t*.49));
    float caustic=pow(max(0.,1.-.69*abs(a+b)),8.);
-   c*=1.+liquid*caustic*.28;
+   c*=1.+liquid*caustic*.118;
    c+=vec3(.02,.19,.22)*deep*pow(max(.0,1.-distance(v,vec2(.24,.51))),6.);
    c*=1.-smoothstep(.3,.88,length(v-.5))*.38;
    gl_FragColor=vec4(c,1.);
@@ -75,7 +75,7 @@ export function surface(scene,renderer,clock){
  quad.frustumCulled=false
  return function draw(p,camera){
   uniforms.phase.value=p;uniforms.eye.value=camera.position.y
-  water.visible=p>1.18&&p<4.47
+  water.material.uniforms.phase.value=p;water.visible=p>3.33&&p<4.47
   if(p<3.52){renderer.render(scene,camera);return}
   renderer.getDrawingBufferSize(uniforms.resolution.value)
   const {x,y}=uniforms.resolution.value

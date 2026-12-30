@@ -1,3 +1,4 @@
+import {attention} from './attention'
 import {movie} from './film'
 import {surface} from "./water"
 import {garden, land} from './backdrop'
@@ -97,7 +98,7 @@ all('.play:not(#case)').forEach((btn,i)=>{
  }
 })
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x))
-let w,h,portrait,offsets,dirty=true,x=0,y=0,gazeX=0,gazeY=0,greet=-100
+let w,h,portrait,offsets,dirty=true,greet=-100
 let previousY=scrollY,progress=0,velocity=0,scrollTime=performance.now()
 setMotion(preference.matches)
 $('#wave').onclick=()=>{greet=performance.now()/1000;dirty=true}
@@ -117,9 +118,9 @@ function measure(){
 measure()
 new ResizeObserver(measure).observe(document.body)
 addEventListener('scroll',()=>dirty=true,{passive:true})
-onpointermove=e=>{x=e.clientX/w*2-1;y=1-2*e.clientY/h}
+
 onpointerdown=e=>{
- if(!e.target.closest('button,a')&&e.clientY>h*.43){
+ if(progress>6.72&&!e.target.closest('button,a')&&e.clientY>h*.43){
  greet=performance.now()/1000;sweep()
  }
 }
@@ -165,7 +166,7 @@ function start(){
  world.append(renderer.domElement)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.05,210)
  scene.add(camera)
- const hero=character()
+ const hero=character(),observe=attention()
  scene.add(hero.root)
  const ambient=new T.HemisphereLight(0xeef5ff,0xffe8d6,1.71)
  scene.add(ambient)
@@ -189,30 +190,30 @@ function start(){
  const name=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,fog:false,depthWrite:false}))
  name.renderOrder=-8
  camera.add(name)
- document.body.classList.add('live')
+ renderer.domElement.style.visibility='hidden'
  // time, camera X/Y/Z, downward pitch, bank, subject horizontal framing, distance, bearing
  const shots=[
-  [0,0,65,118,.04,0,0,5.09,-.17],
-  [.26,1,61,106,.32,-.07,-.045,4.1,.48],
-  [.55,2,41,93,.68,.14,.036,5.4,2.18],
-  [.79,0,24,80,.45,.03,.19,6.4,5.05],
-  [1,0,15,73,.08,0,.224,5.65,5.92],
-  [1.39,-.6,14,65,.18,-.06,.063,4.2,5.01],
+  [0,0,65,118,.04,0,0,4.96,-.09],
+  [.26,1,61,106,.32,-.07,-.045,5.5,.43],
+  [.55,2,41,93,.46,.08,.202,7.33,2.18],
+  [.79,0,24,80,.45,.03,.19,6.4,3.77],
+  [1,0,15,73,.08,0,.224,5.9,5.97],
+  [1.39,-.6,14,65,.18,-.06,.063,6.1,5.32],
   [1.62,-1,11,55,.26,.02,-.04,5.8,3.25],
-  [2,0,10,42,.18,0,-.231,5.3,.43],
+  [2,0,10,42,.18,0,-.231,5.83,.43],
   [2.39,1,7,29,.24,.07,-.03,5.8,1.59],
   [2.68,0,4,17,.14,-.04,.097,6,3.09],
-  [3,0,2.4,8.75,.13,0,.225,5.5,5.73],
+  [3,0,2.4,8.75,.13,0,.225,5.8,5.98],
   [3.46,-.34,1.22,1.65,.1,.035,.07,5,4.62],
   [3.82,0,.47,-3.5,.017,-.04,-.12,5.65,3.76],
   [4,0,0,-6,0,0,-.19,5.9,4.46],
   [4.42,.3,-3.1,-10.3,.25,.07,.046,6.5,5.94],
   [5,0,-8.5,-16,-.06,0,.223,5.93,5.59],
   [5.46,1,-10.8,-24,.19,-.09,.06,6.4,4.28],
-  [6,0,-13,-39,.06,0,-.22,5.02,7.11],
+  [6,0,-13,-39,.06,0,-.245,7.46,6.75],
   [6.4,-1,-18,-52,.47,.094,-.04,6.18,8.62],
   [6.7,0,-31,-61,.58,-.052,.122,6.7,11.34],
-  [7,0,-43,-71,.04,0,.225,4.48,12.28]
+  [7,0,-43,-71,.04,0,.225,4.95,12.28]
  ]
  const values=[]
  function track(at){
@@ -230,10 +231,10 @@ function start(){
   }
   return values
  }
- let dpr=Math.min(devicePixelRatio,1.55),slow=0,last=-1,at=0,lost=false
+ let dpr=Math.min(devicePixelRatio,1.8),slow=0,last=-1,at=0,lost=false
  function resize(){
   measure()
-  renderer.setPixelRatio(Math.min(dpr,2300/w))
+  renderer.setPixelRatio(Math.min(dpr,3200/w))
   renderer.setSize(w,h,false)
  }
  resize();addEventListener('resize',resize)
@@ -244,9 +245,9 @@ function start(){
   if(!capture) requestAnimationFrame(time=>frame(time))
   if(!capture&&(!nav.hidden||document.hidden||reduced.matches&&!dirty))return
   if(!capture&&!dirty&&now-last<14)return
-  const dt=Math.min(.14,Math.max(0,now-last)/1000)
+  const dt=Math.min(.19,Math.max(0,now-last)/1000)
   if(dt>.035)slow++;else slow=Math.max(0,slow-1)
-  if(!capture&&slow>8&&dpr>.67){dpr=Math.max(.67,dpr*.82);resize();slow=0}
+  if(!capture&&slow>8&&dpr>.94){dpr=Math.max(.94,dpr*.86);resize();slow=0}
   const still=reduced.matches,t=still?0:now*.001
   if(dirty)update()
   if(capture){progress=at=capture.pos;velocity=0}
@@ -260,11 +261,11 @@ function start(){
    return
   }
   dirty=false
-  const k=still?1:1-Math.exp(-dt*7.8)
-  gazeX+=((still?0:x)-gazeX)*k;gazeY+=((still?0:y)-gazeY)*k
+
+
   velocity=still?0:velocity*Math.exp(-dt*5)
 
-  const pos=still?Math.round(at):at
+  const pos=still?(at>.31&&at<.73?.52:Math.round(at)):at
   const p=pos,ar=w/h
   const ease=(a,b)=>smooth((p-a)/(b-a))
   let [cx,cy,cz,pitch,bank,sx,d,bearing]=track(p)
@@ -281,10 +282,10 @@ function start(){
   }else d*=Math.max(1,1.28/ar)**.56
   const foot=target.set(cx+sx*d*view*ar,0,cz-d)
   foot.y=land(foot.x,foot.z)
-  const feet=portrait?.415:.335
+  const feet=portrait?.401:.375
   cy=mix(cy,foot.y+d*Math.tan(pitch+Math.atan(feet*view)),grounded)
-  camera.position.set(cx+.101*gazeX,cy,cz)
-  camera.rotation.set(-pitch+.011*gazeY,.013*gazeX,bank+.018*velocity,'YXZ')
+  camera.position.set(cx,cy,cz)
+  camera.rotation.set(-pitch,0,bank+.018*velocity,'YXZ')
   const size=Math.min(ar*(portrait?.92:.79),1.39)*view*10
   name.visible=p<.47
   name.position.set(0,(portrait?.2:.16)*view*10+p*8,-10+p*12)
@@ -295,35 +296,45 @@ function start(){
   ambient.color.setRGB(.92-.65*wet, .96-.27*wet,1)
   ambient.groundColor.setRGB(1-wet*.95,.84-wet*.54,.78-wet*.19)
   sun.position.set(-5+Math.sin(p*3)*2.5,6,4)
-  sun.intensity=1.81-.4*wet-.37*night
+  const dusk=ease(.26,.52)*(1-ease(2.43,3.28))
+  sun.color.setRGB(1,.96-dusk*.18,.93-dusk*.36)
+  edge.color.setRGB(.7+dusk*.3,.78-dusk*.09,1-dusk*.54)
+  sun.intensity=1.76-.46*dusk-.4*wet-.37*night
   edge.intensity=1.74+wet*1.31
-  edge.color.setRGB(.67-.52*wet,.79,1)
+  if(wet>0)edge.color.setRGB(.7-.52*wet,.78,1)
   scene.fog.color.setRGB(.66-.65*wet,.844-wet*.51-night*.28,1-.43*wet-night*.45)
   scene.fog.density=.012+.025*wet-.017*night
   const r=hero.root
-  const stroke=wet*(1-abyss),phase=t*2.15+p*7
-  const stride=Math.sin(cz*3.26)*grounded*cross+.65*stroke*Math.sin(phase*1.4)
+  const stroke=wet*(1-abyss),phase=t*1.21+p*4
+  const stride=Math.sin(cz*2.24)*grounded*cross*.54+.65*stroke*Math.sin(phase*1.4)
   const height=portrait?-.035:.147
-  const headY=mix(portrait?.084:.071,height,ease(.05,.48))+.09*cross+ocean*(.12-.15*wet)+.025*abyss
-  const float=cameraVector.set(sx*d*view*ar,headY*d*view+.085*Math.sin(t*1.43+p),-d).applyQuaternion(camera.quaternion).add(camera.position)
+  const headY=(portrait?.134:0)*ease(3.58,3.98)*(1-ease(4,4.38))+mix(portrait?.084:.071,height,ease(.05,.48))+.09*cross+ocean*(.12-.15*wet)+.025*abyss+(portrait?-.087:-.147)*ease(5.48,5.97)*(1-ease(6.07,6.53))
+  const float=cameraVector.set(sx*d*view*ar,headY*d*view+.05*Math.sin(t*.92+p),-d).applyQuaternion(camera.quaternion).add(camera.position)
   foot.y+=2.32+.043*Math.abs(stride)-.14*Math.exp(-(((p-.969)*23)**2))
   r.position.copy(float).lerp(foot,grounded)
   r.scale.setScalar(.24)
-  r.rotation.set(.08*grounded+.17*(1-landing)+stroke*(.45+.52*cross+.14*Math.sin(phase)),bearing,
-    velocity*.05+floating*(.11*Math.sin(t*1.04+p*4)-.13)+stride*.038,'YXZ')
-  const wave=still?0:smooth((t-greet)*2.8)*smooth((greet+2.6-t)*2)
-  const right=Math.max(.95*(1-ease(.07,.5)),.94*abyss,wave)
-  const sway=still?0:(.44+wave*.6)*Math.sin(t*2.15+wave*2.38)*right
-  const blink=still?0:Math.exp(-Math.pow(((t%6.8)-5.18)*18,2))
-  const reach=.1+.25*cross+.4*stroke
-  const spread=.055+.45*cross+.33*ocean*(1-abyss)
-  const paddle=stroke*.236*Math.sin(phase)
-  hero.pose(t,.33*Math.sin(p*3)+.54*gazeX,.32*gazeY-.14*velocity-.24*stroke,
-   -.11*Math.cos(p*3),blink,spread+paddle+.06*stride,Math.max(right,spread-paddle-.05*stride),reach,floating,sway,stride)
+  const f=observe(r,camera,p,t,dt,still)
+  const lean=.047*f.lean
+  r.position.x+=grounded*2.3*lean
+  r.rotation.set(.025*grounded+.11*(1-landing)+stroke*(.32+.42*cross+.075*Math.sin(phase)),bearing+.068*f.lean,
+    velocity*.021+floating*(.045*Math.sin(t*.79+p*4)-.067)-lean+stride*.02,'YXZ')
+  const wave=still?0:smooth((t-greet)*1.6)*smooth((greet+2.88-t)*1.3)
+  const right=Math.max(.91*(1-ease(.06,.53)),.87*abyss,wave*.96)
+  const sway=still?0:(.07+.31*wave)*Math.sin(t*2.67)*right
+  const blink=still||capture?0:Math.exp(-Math.pow((((t+.39*Math.sin(t*.35))%5.9)-4.43)*15,2))
+  const reach=.11+.14*cross+.28*stroke+.32*f.open
+  const spread=.047+.22*cross+.29*ocean*(1-abyss)
+  const paddle=stroke*.123*Math.sin(phase)
+  hero.pose(t,.13*Math.sin(p*3)+.51*f.yaw,.41*f.pitch-.074*velocity-.15*stroke,
+   -.082*Math.cos(p*3)-.097*f.tilt,blink,spread+paddle+.042*stride,Math.max(right,spread-paddle-.043*stride),reach,floating,sway,stride,f)
   time.value=t
-  terrain.step(p,t,camera,foot)
+  terrain.step(p,t,camera,r)
   swim(p,t,camera)
   draw(p,camera)
+  if(window.loadedTextures&&renderer.domElement.style.visibility){
+   renderer.domElement.style.visibility=''
+   document.body.classList.add('live')
+  }
  }
  if(import.meta.env.MODE==='capture'){
   window.renderStill=(pos,act=false)=>{

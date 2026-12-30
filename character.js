@@ -52,12 +52,12 @@ export function character(){
  }
  form(head,[[0,.67,0],[.42,.618,.317],[.75,.46,.56],[.95,.21,.736],[1,-.035,.788],[.947,-.29,.75],[.768,-.49,.59],[.48,-.611,.38],[0,-.661,0]],
   (x,y)=>1-.2*pow(Math.max(0,-y/.66),4))
- const eyes=[]
+ const eyes=[],mask=group(head)
  for(const s of [-1,1]){
-  const eye=oval(head,s*.451,.062,.705,.129,.129,.034,ink)
+  const eye=oval(mask,s*.451,.062,.705,.129,.129,.034,ink)
   eye.rotation.y=s*.36;eyes.push(eye)
  }
- wire(head,[[-.46,.062,.702],[-.21,.06,.774],[0,.06,.791],[.21,.06,.774],[.46,.062,.702]],.011,ink)
+ wire(mask,[[-.46,.062,.702],[-.21,.06,.774],[0,.06,.791],[.21,.06,.774],[.46,.062,.702]],.011,ink)
  form(body,[[0,-.365,0],[.74,-.54,.63],[1.29,-.96,1.05],[1.67,-1.58,1.41],[1.9,-2.48,1.71],[1.99,-3.42,1.855],[2.25,-4.57,2.04],[2.48,-5.78,2.21],[2.34,-6.63,2.126],[2,-7.14,1.89],[1.45,-7.56,1.41],[.78,-7.811,.78],[0,-7.91,0]],
   (x,y,z)=>1-.85*exp((y+.365)*2.75)-.39*exp(-pow((Math.abs(x)-2.15)/.7,2)-pow(z/1.18,2)-pow((y+3.8)/3.9,2)))
  const seam=new T.MeshStandardMaterial({color:0xe3e3ef,roughness:.9})
@@ -102,7 +102,7 @@ export function character(){
   const spine=new T.CatmullRomCurve3(Array.from({length:6},()=>new V()))
   const axis=new V(),side=new V(),front=new V(),pos=new V()
   const radii=[0,.42,.589,.674,.728,.782,.731,.611,.417,.06]
-  function bend(lift,reach,wave){
+  function bend(lift,reach,wave,follow){
    const p=spine.points
    p[0].set(s*1.38,-1.04,0)
    p[1].set(s*(2.04+.22*lift),-1.98,.04)
@@ -110,9 +110,27 @@ export function character(){
    p[3].set(s*(2.99+1.38*lift-.33*reach),-4.79+2.75*lift,.25+reach*1.6+lift*.54)
    p[4].set(s*(3.08+1.36*lift-.61*reach+wave*.22),-6.03+5.38*lift+reach*.95,.4+reach*2.98+.91*lift)
    p[5].set(s*(2.9+1.66*lift-.95*reach+wave*.56),-6.72+6.97*lift+1.57*reach,.49+reach*3.55+lift*1.1)
+   // Swing the existing shoulder-to-palm curve as a rigid chain so
+   // a cursor outside the reachable arc can never lengthen the arm.
+   const angle=follow*.47*s
+   // Keep the socket embedded under the rounded shoulder. The elbow
+   // flexes forward, followed by a softer turn of the palm.
+   p[0].x-=s*.39*follow
+   p[0].y-=.51*follow
+   p[1].x-=s*.29*follow
+   p[1].y-=.17*follow
+   for(let j=1;j<6;j++){
+    const point=p[j].sub(p[0]),x=point.x,y=point.y
+    point.set(x*cos(angle)-y*sin(angle),x*sin(angle)+y*cos(angle),point.z).add(p[0])
+   }
+   for(let j=3;j<6;j++){
+    const point=p[j].sub(p[2]),y=point.y,z=point.z
+    const a=-.93*follow
+    point.set(point.x,y*cos(a)-z*sin(a),y*sin(a)+z*cos(a)).add(p[2])
+   }
    hand.position.copy(p[5])
    hand.rotation.order='ZXY'
-   hand.rotation.set(-reach*1.03-.19,s*(1.08-lift*.94-reach*.81),s*(-.49+lift*3.39+wave*.39))
+   hand.rotation.set(-reach*1.03-.19-.83*follow,s*(1.08-lift*.94-reach*.81),s*(-.49+lift*3.39+wave*.39)+angle)
    for(let i=0;i<=N;i++){
     const u=i/N,ri=u*(radii.length-1),j=Math.min(radii.length-2,Math.floor(ri))
     const r=T.MathUtils.lerp(radii[j],radii[j+1],ri-j)
@@ -130,13 +148,15 @@ export function character(){
   }
   arms.push(bend)
  }
- function pose(t,x,y,lean,blink,left,right,reach,flight,wave,stride=0){
+ function pose(t,x,y,lean,blink,left,right,reach,flight,wave,stride,focus){
+  mask.rotation.set(-.039*focus.up,.046*focus.eye,0)
   head.rotation.set(-y*.39,x*.7,lean+.014*sin(t*1.5),'YXZ')
   head.position.set(.041*x,.014*sin(t*1.58),.34)
-  body.scale.y=1+.0018*sin(t*1.58)
+  body.scale.y=1+.003*sin(t*1.27)
+  body.scale.x=body.scale.z=1+.004*sin(t*1.27)
   for(const eye of eyes)eye.scale.y=.129*(1-.97*blink)
-  arms[0](left,reach*(1-left),0)
-  arms[1](right,reach*(1-right),wave)
+  arms[0](left,reach*(1-left),0,focus.left)
+  arms[1](right,reach*(1-right),wave,focus.right)
   for(const {s,leg} of legs){
    leg.rotation.x=flight*(s*.1+.21)+stride*.36*s
    leg.position.y=leg.userData.rest??=leg.position.y
